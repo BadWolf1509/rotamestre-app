@@ -56,7 +56,19 @@
     // de abort do PostgREST. Declará-lo é que seria arriscado: uma faixa
     // própria pode divergir da versão que o supabase-js resolve, e o teste
     // passaria a exercitar uma cópia diferente da que roda em produção.
-    "@supabase/postgrest-js"
+    "@supabase/postgrest-js",
+
+    // Preset do Babel nomeado em babel.config.js (`presets: ['babel-preset-expo']`),
+    // resolvido como transitivo de `expo`. O knip 6.47 passou a acusá-lo como
+    // não declarado; o 6.44 não acusa, no MESMO código (medido nos dois) — por
+    // isso esta entrada entra ANTES do bump, e o hint "Remove from
+    // ignoreDependencies" que o 6.44 emite por ela é esperado e não falha nada.
+    // Declará-lo é que seria arriscado, pela razão do @supabase/postgrest-js
+    // acima e por uma a mais: a versão é fixada pelo SDK (babel-preset-expo
+    // 58.0.24 vem de expo@58.0.23) e os `ignore` do dependabot.yml — `expo`,
+    // `expo-*`, `@expo/*` — NÃO cobrem este nome, então o Dependabot passaria a
+    // subi-lo isolado, fora do upgrade de SDK, que é o que aquela lista evita.
+    "babel-preset-expo"
   ],
 
   // O docblock @jest-environment ./jest.ambiente-jsdom.js é resolvido pelo Jest a
