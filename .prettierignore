@@ -1,3 +1,11 @@
 # Generated design tokens (must match CI output exactly)
 tokens/
 public/css/tokens.css
+
+# Lockfile: gerado pelo npm, tem de bater exatamente com o que ele produz.
+# O .lintstagedrc.json roda `prettier --write` em *.json, e package-lock.json
+# casa com esse padrão: sem esta linha, o primeiro commit local que toque o
+# lockfile reescreve as ~24 mil linhas num formato que o npm não gera (medido:
+# 48.340 linhas de diff). Nunca apareceu porque, até aqui, só o Dependabot
+# commitou lockfile neste repo — pela API, sem passar por hook.
+package-lock.json
