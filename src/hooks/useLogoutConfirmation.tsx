@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 
 import { Dialog } from '@/design-system';
 import { authService } from '@/lib/auth';
