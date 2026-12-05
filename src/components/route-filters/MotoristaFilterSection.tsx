@@ -4,7 +4,6 @@
  * Filtro por motorista: chips (`FilterChip`) lado a lado, que quebram linha.
  */
 
-import React from 'react';
 import { View, Text } from 'react-native';
 
 import { FilterChip } from '@/components/FilterChip';

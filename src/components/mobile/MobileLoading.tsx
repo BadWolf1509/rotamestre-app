@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, ActivityIndicator, ViewStyle } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -33,18 +32,10 @@ export function MobileLoading({
   );
 
   if (fullScreen) {
-    return (
-      <View style={[styles.containerFullScreen, style]}>
-        {content}
-      </View>
-    );
+    return <View style={[styles.containerFullScreen, style]}>{content}</View>;
   }
 
-  return (
-    <View style={[styles.container, style]}>
-      {content}
-    </View>
-  );
+  return <View style={[styles.container, style]}>{content}</View>;
 }
 
 const styles = StyleSheet.create((theme: Theme) => ({

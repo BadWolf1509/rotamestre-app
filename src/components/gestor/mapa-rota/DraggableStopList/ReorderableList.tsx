@@ -6,7 +6,7 @@
  * - Mobile: DraggableFlatList com drag-and-drop
  */
 
-import React, { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, Platform, Animated } from 'react-native';
 import DraggableFlatList, {
   ScaleDecorator,
@@ -18,7 +18,6 @@ import { StyleSheet, type Theme } from '@/utils/styles';
 import { StopCard } from './StopCard';
 
 import type { Parada } from '../types';
-
 
 export interface ReorderableListProps {
   /** Paradas a exibir */
@@ -55,34 +54,43 @@ const WebList = memo(function WebList({
   }, []);
 
   // Animar feedback ao mover (pulse effect)
-  const animateMove = useCallback((id: string) => {
-    const value = getAnimatedValue(id);
-    // Reset first, then animate
-    value.setValue(0);
-    Animated.sequence([
-      Animated.timing(value, {
-        toValue: 1,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(value, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [getAnimatedValue]);
+  const animateMove = useCallback(
+    (id: string) => {
+      const value = getAnimatedValue(id);
+      // Reset first, then animate
+      value.setValue(0);
+      Animated.sequence([
+        Animated.timing(value, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+        Animated.timing(value, {
+          toValue: 0,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    },
+    [getAnimatedValue],
+  );
 
   // Handlers com animação
-  const handleMoveUp = useCallback((index: number, id: string) => {
-    animateMove(id);
-    onMoveUp(index);
-  }, [animateMove, onMoveUp]);
+  const handleMoveUp = useCallback(
+    (index: number, id: string) => {
+      animateMove(id);
+      onMoveUp(index);
+    },
+    [animateMove, onMoveUp],
+  );
 
-  const handleMoveDown = useCallback((index: number, id: string) => {
-    animateMove(id);
-    onMoveDown(index);
-  }, [animateMove, onMoveDown]);
+  const handleMoveDown = useCallback(
+    (index: number, id: string) => {
+      animateMove(id);
+      onMoveDown(index);
+    },
+    [animateMove, onMoveDown],
+  );
 
   return (
     <ScrollView style={styles.listContainer} showsVerticalScrollIndicator>
@@ -129,14 +137,14 @@ const MobileList = memo(function MobileList({
         </ScaleDecorator>
       );
     },
-    [orderOffset]
+    [orderOffset],
   );
 
   const handleDragEnd = useCallback(
     ({ data }: { data: Parada[] }) => {
       onDragEnd(data);
     },
-    [onDragEnd]
+    [onDragEnd],
   );
 
   return (
@@ -151,7 +159,9 @@ const MobileList = memo(function MobileList({
 });
 
 // Componente principal com adapter pattern
-export const ReorderableList = memo(function ReorderableList(props: ReorderableListProps) {
+export const ReorderableList = memo(function ReorderableList(
+  props: ReorderableListProps,
+) {
   const isWeb = Platform.OS === 'web';
   const { isDesktop = false } = props;
 
@@ -161,8 +171,15 @@ export const ReorderableList = memo(function ReorderableList(props: ReorderableL
 
   return (
     <View style={[styles.container, isDesktop && styles.containerCompact]}>
-      <View style={[styles.labelContainer, isDesktop && styles.labelContainerCompact]}>
-        <Text style={[styles.labelText, isDesktop && styles.labelTextCompact]}>Pendentes</Text>
+      <View
+        style={[
+          styles.labelContainer,
+          isDesktop && styles.labelContainerCompact,
+        ]}
+      >
+        <Text style={[styles.labelText, isDesktop && styles.labelTextCompact]}>
+          Pendentes
+        </Text>
       </View>
 
       {isWeb ? (

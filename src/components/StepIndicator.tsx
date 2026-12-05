@@ -22,7 +22,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text } from 'react-native';
 
 import { useResponsive } from '@/hooks/useResponsive';
@@ -74,7 +74,9 @@ function StepIndicatorComponent({
     <View
       style={[styles.container, isDesktop && styles.containerDesktop]}
       accessibilityRole="progressbar"
-      accessibilityLabel={accessibilityLabel || `Passo ${currentStep + 1} de ${steps.length}`}
+      accessibilityLabel={
+        accessibilityLabel || `Passo ${currentStep + 1} de ${steps.length}`
+      }
       accessibilityValue={{
         min: 0,
         max: steps.length - 1,
@@ -101,7 +103,11 @@ function StepIndicatorComponent({
                 ]}
               >
                 {isCompleted ? (
-                  <Ionicons name="checkmark" size={circleSize * 0.53} color={theme.colors.white} />
+                  <Ionicons
+                    name="checkmark"
+                    size={circleSize * 0.53}
+                    color={theme.colors.white}
+                  />
                 ) : (
                   <Text
                     style={[

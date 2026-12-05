@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import React, { useMemo, memo } from 'react';
+import { useMemo, memo } from 'react';
 import { View, Text } from 'react-native';
 
 import { CORES_SOBRE_O_MAPA } from '@/components/map/coresSobreOMapa';

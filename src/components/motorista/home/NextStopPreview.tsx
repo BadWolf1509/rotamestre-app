@@ -17,7 +17,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { LayoutAnimation, Text, TouchableOpacity, View } from 'react-native';
 
 import { useDistanceToStop } from '@/hooks/useDistanceToStop';

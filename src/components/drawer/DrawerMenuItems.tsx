@@ -3,7 +3,6 @@
  * Renders the list of menu items in the drawer
  */
 
-import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 
 import { StyleSheet, type Theme } from '@/utils/styles';
@@ -49,7 +48,11 @@ export function DrawerMenuItems({
                 }
               }}
             >
-              <Text style={[styles.menuIcon, isDanger && styles.menuIconDanger]}>{item.icon}</Text>
+              <Text
+                style={[styles.menuIcon, isDanger && styles.menuIconDanger]}
+              >
+                {item.icon}
+              </Text>
               <Text
                 style={[
                   styles.menuLabel,

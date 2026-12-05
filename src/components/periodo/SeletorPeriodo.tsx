@@ -10,7 +10,7 @@
  * horizontal e fecha se a janela mudar de tamanho.
  */
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,

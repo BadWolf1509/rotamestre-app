@@ -6,7 +6,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Text, View } from 'react-native';
 
 import {
@@ -48,7 +48,7 @@ export function NoRouteStatus({
             duration: 1500,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       );
       pulse.start();
 
@@ -113,9 +113,7 @@ export function NoRouteStatus({
             size={14}
             color={theme.colors.gray400}
           />
-          <Text style={styles.waitingText}>
-            Notificação automática ativada
-          </Text>
+          <Text style={styles.waitingText}>Notificação automática ativada</Text>
         </View>
       )}
     </View>

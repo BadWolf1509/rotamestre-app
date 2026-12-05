@@ -1,12 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import React, {
-  useMemo,
-  useRef,
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+import { useMemo, useRef, useEffect, useState, useCallback } from 'react';
 import {
   Text,
   TouchableOpacity,

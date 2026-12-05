@@ -5,7 +5,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, TouchableOpacity, ActivityIndicator } from 'react-native';
 
 import { mapMobileStyles as styles } from '@/components/map/mobile/styles';

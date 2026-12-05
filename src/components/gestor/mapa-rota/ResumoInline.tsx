@@ -4,7 +4,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -22,7 +21,12 @@ export function ResumoInline({ resumoParadas }: ResumoInlineProps) {
     <View style={styles.container}>
       {/* Total */}
       <View style={styles.stat}>
-        <View style={[styles.iconWrapper, { backgroundColor: theme.colors.primaryBg }]}>
+        <View
+          style={[
+            styles.iconWrapper,
+            { backgroundColor: theme.colors.primaryBg },
+          ]}
+        >
           <Ionicons name="flag" size={12} color={theme.colors.primary} />
         </View>
         <Text style={styles.value}>{resumoParadas.total}</Text>
@@ -33,7 +37,12 @@ export function ResumoInline({ resumoParadas }: ResumoInlineProps) {
 
       {/* Concluídas */}
       <View style={styles.stat}>
-        <View style={[styles.iconWrapper, { backgroundColor: theme.colors.successBg }]}>
+        <View
+          style={[
+            styles.iconWrapper,
+            { backgroundColor: theme.colors.successBg },
+          ]}
+        >
           <Ionicons name="checkmark" size={12} color={theme.colors.success} />
         </View>
         <Text style={[styles.value, { color: theme.colors.success }]}>
@@ -46,7 +55,12 @@ export function ResumoInline({ resumoParadas }: ResumoInlineProps) {
 
       {/* Pendentes */}
       <View style={styles.stat}>
-        <View style={[styles.iconWrapper, { backgroundColor: theme.colors.warningBg }]}>
+        <View
+          style={[
+            styles.iconWrapper,
+            { backgroundColor: theme.colors.warningBg },
+          ]}
+        >
           <Ionicons name="time" size={12} color={theme.colors.warning} />
         </View>
         <Text style={[styles.value, { color: theme.colors.warning }]}>
@@ -60,7 +74,12 @@ export function ResumoInline({ resumoParadas }: ResumoInlineProps) {
         <>
           <View style={styles.divider} />
           <View style={styles.stat}>
-            <View style={[styles.iconWrapper, { backgroundColor: theme.colors.infoBg }]}>
+            <View
+              style={[
+                styles.iconWrapper,
+                { backgroundColor: theme.colors.infoBg },
+              ]}
+            >
               <Ionicons name="navigate" size={12} color={theme.colors.info} />
             </View>
             <Text style={[styles.value, { color: theme.colors.info }]}>

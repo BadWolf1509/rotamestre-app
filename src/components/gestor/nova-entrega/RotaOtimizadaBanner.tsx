@@ -2,7 +2,7 @@
  * Banner exibido quando a rota foi otimizada
  */
 
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text } from 'react-native';
 
 import { formatarDecimal } from '@/lib/formatNumber';

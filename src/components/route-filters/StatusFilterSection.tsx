@@ -4,7 +4,6 @@
  * Filter by route status (pendente, em_andamento, concluida, cancelada).
  */
 
-import React from 'react';
 import { View, Text } from 'react-native';
 
 import { FilterChip } from '@/components/FilterChip';

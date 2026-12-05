@@ -8,7 +8,6 @@
  * vira "0": diz que está indisponível, sem link.
  */
 
-import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { RouteStatusType } from '@/constants/statusConfig';

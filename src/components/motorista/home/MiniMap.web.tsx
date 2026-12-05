@@ -1,12 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as maplibregl from 'maplibre-gl';
-import React, {
-  useMemo,
-  useCallback,
-  useState,
-  useEffect,
-  useRef,
-} from 'react';
+import { useMemo, useCallback, useState, useEffect, useRef } from 'react';
 import {
   Text,
   TouchableOpacity,

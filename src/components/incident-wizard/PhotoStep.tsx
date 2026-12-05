@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import {
   View,
   Text,
@@ -69,15 +69,25 @@ function PhotoStepComponent({
           {/* Error state with retry */}
           {hasPhotoError && (
             <View style={styles.photoErrorContainer}>
-              <Ionicons name="image-outline" size={48} color={theme.colors.gray400} />
-              <Text style={styles.photoErrorText}>Não foi possível carregar a foto</Text>
+              <Ionicons
+                name="image-outline"
+                size={48}
+                color={theme.colors.gray400}
+              />
+              <Text style={styles.photoErrorText}>
+                Não foi possível carregar a foto
+              </Text>
               <TouchableOpacity
                 style={styles.photoRetryButton}
                 onPress={onPhotoRetry}
                 accessibilityRole="button"
                 accessibilityLabel="Tentar carregar a foto novamente"
               >
-                <Ionicons name="refresh" size={16} color={theme.colors.primary} />
+                <Ionicons
+                  name="refresh"
+                  size={16}
+                  color={theme.colors.primary}
+                />
                 <Text style={styles.photoRetryText}>Tentar novamente</Text>
               </TouchableOpacity>
             </View>
@@ -104,11 +114,17 @@ function PhotoStepComponent({
             accessibilityRole="button"
             accessibilityLabel="Remover foto"
           >
-            <Ionicons name="close-circle" size={28} color={theme.colors.white} />
+            <Ionicons
+              name="close-circle"
+              size={28}
+              color={theme.colors.white}
+            />
           </TouchableOpacity>
         </View>
       ) : (
-        <View style={[styles.photoOptions, isDesktop && styles.photoOptionsDesktop]}>
+        <View
+          style={[styles.photoOptions, isDesktop && styles.photoOptionsDesktop]}
+        >
           <TouchableOpacity
             style={styles.photoOption}
             onPress={onTakePhoto}

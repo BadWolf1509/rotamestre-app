@@ -7,7 +7,6 @@
  * o toque é tratado no `onPress` do próprio Marker.
  */
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View } from 'react-native';
 
 import { CORES_SOBRE_O_MAPA } from './coresSobreOMapa';

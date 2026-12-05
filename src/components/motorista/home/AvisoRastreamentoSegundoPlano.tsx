@@ -4,7 +4,6 @@
  * ali seria ruído diário. O botão entra no fluxo com a divulgação destacada
  * (`requestAndStartTracking`) — ver `useGarantirRastreamentoDaRota`.
  */
-import React from 'react';
 
 import { Alert as AlertInline } from '@/components/Alert';
 import { useRouteStatus } from '@/context/RouteStatusContext';

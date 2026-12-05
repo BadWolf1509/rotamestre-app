@@ -3,7 +3,6 @@
  * Displays user profile info in the drawer
  */
 
-import React from 'react';
 import { View, Text, Image } from 'react-native';
 
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';

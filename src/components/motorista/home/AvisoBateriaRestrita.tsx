@@ -4,7 +4,6 @@
  * `AvisoRastreamentoSegundoPlano`. O botão abre a tela de bateria do próprio
  * app — ver `src/lib/restricaoSegundoPlano.ts`.
  */
-import React from 'react';
 
 import { Alert as AlertInline } from '@/components/Alert';
 import { useRouteStatus } from '@/context/RouteStatusContext';

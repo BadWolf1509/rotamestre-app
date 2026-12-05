@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useState, useCallback } from 'react';
+import { memo, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Linking } from 'react-native';
 
 import { useUnistyles } from '@/utils/styles';
@@ -56,15 +56,19 @@ export const ParadaCardDetails = memo(function ParadaCardDetails({
               activeOpacity={0.7}
             >
               <Text style={styles.telefoneLinkTexto}>📞 {telefone}</Text>
-              <Ionicons name="call-outline" size={14} color={theme.colors.info} />
+              <Ionicons
+                name="call-outline"
+                size={14}
+                color={theme.colors.info}
+              />
             </TouchableOpacity>
           )}
         </View>
       )}
 
       {/* Observacoes - diferentes comportamentos para processada vs pendente */}
-      {observacoes && (
-        isProcessada ? (
+      {observacoes &&
+        (isProcessada ? (
           // Processada: observacoes simples
           <View style={styles.observacoesContainer}>
             <Text style={styles.observacoesLabel}>📝 Observações:</Text>
@@ -94,8 +98,7 @@ export const ParadaCardDetails = memo(function ParadaCardDetails({
                 : observacoes}
             </Text>
           </TouchableOpacity>
-        )
-      )}
+        ))}
     </>
   );
 });

@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';
@@ -19,45 +18,45 @@ export function UserMenuTrigger({
   const { url: signedImageUrl } = useSignedUrl(imageUrl);
   const { theme } = useUnistyles();
   const styles = StyleSheet.create({
-        container: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: theme.spacing.lg,
-        },
-        greeting: {
-          fontSize: theme.typography.sm,
-          color: theme.colors.gray700,
-        },
-        name: {
-          fontFamily: theme.typography.fontSansSemiBold,
-        },
-        avatarContainer: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-        },
-        avatar: {
-          width: 40,
-          height: 40,
-          borderRadius: theme.borderRadius.full,
-          backgroundColor: theme.colors.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        },
-        avatarImage: {
-          width: 40,
-          height: 40,
-        },
-        avatarText: {
-          color: theme.colors.white,
-          fontFamily: theme.typography.fontSansBold,
-          fontSize: theme.typography.lg,
-        },
-        chevron: {
-          marginLeft: -4,
-        },
-      });
+    container: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.lg,
+    },
+    greeting: {
+      fontSize: theme.typography.sm,
+      color: theme.colors.gray700,
+    },
+    name: {
+      fontFamily: theme.typography.fontSansSemiBold,
+    },
+    avatarContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.borderRadius.full,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    avatarImage: {
+      width: 40,
+      height: 40,
+    },
+    avatarText: {
+      color: theme.colors.white,
+      fontFamily: theme.typography.fontSansBold,
+      fontSize: theme.typography.lg,
+    },
+    chevron: {
+      marginLeft: -4,
+    },
+  });
 
   const displayName = name?.trim().split(/\s+/)[0] || 'Usuário';
   const initial = displayName.charAt(0).toUpperCase() || '?';

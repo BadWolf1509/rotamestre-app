@@ -7,8 +7,6 @@
  * não montava os modais, e os botões abriam um modal que ninguém desenhava.
  */
 
-import React from 'react';
-
 import type { MotivoSkip } from '@/constants/skipReasons';
 import type { ParadaData } from '@/context/route-status/types';
 import { paradasDaVisita } from '@/lib/motorista/visitaNoLocal';

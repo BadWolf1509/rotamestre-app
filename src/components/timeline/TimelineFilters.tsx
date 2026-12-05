@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 
 import { withOpacity } from '@/utils/color';
@@ -38,10 +38,7 @@ function TimelineFiltersComponent({
           return (
             <TouchableOpacity
               key={option.key}
-              style={[
-                styles.filterChip,
-                isActive && styles.filterChipActive,
-              ]}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}
               onPress={() => onFilterChange(option.key)}
               activeOpacity={0.7}
               accessibilityRole="button"
@@ -53,21 +50,27 @@ function TimelineFiltersComponent({
                 size={14}
                 color={isActive ? theme.colors.white : theme.colors.gray500}
               />
-              <Text style={[
-                styles.filterChipText,
-                isActive && styles.filterChipTextActive,
-              ]}>
+              <Text
+                style={[
+                  styles.filterChipText,
+                  isActive && styles.filterChipTextActive,
+                ]}
+              >
                 {option.label}
               </Text>
               {count > 0 && (
-                <View style={[
-                  styles.filterBadge,
-                  isActive && styles.filterBadgeActive,
-                ]}>
-                  <Text style={[
-                    styles.filterBadgeText,
-                    isActive && styles.filterBadgeTextActive,
-                  ]}>
+                <View
+                  style={[
+                    styles.filterBadge,
+                    isActive && styles.filterBadgeActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterBadgeText,
+                      isActive && styles.filterBadgeTextActive,
+                    ]}
+                  >
                     {count}
                   </Text>
                 </View>

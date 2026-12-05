@@ -8,7 +8,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text, TouchableOpacity, Pressable, Linking } from 'react-native';
 
 import { getStatusLabel } from '@/components/map/infoWindowBuilders';

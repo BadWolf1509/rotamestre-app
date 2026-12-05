@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -32,33 +32,58 @@ function CategoryStepComponent({
         Selecione a categoria que melhor descreve a situação
       </Text>
 
-      <View style={[styles.categoriesContainer, isDesktop && styles.categoriesContainerDesktop]}>
+      <View
+        style={[
+          styles.categoriesContainer,
+          isDesktop && styles.categoriesContainerDesktop,
+        ]}
+      >
         {INCIDENT_CATEGORIES.map((category) => (
           <TouchableOpacity
             key={category.value}
             style={[
               styles.categoryCard,
               isDesktop && styles.categoryCardDesktop,
-              selectedCategory === category.value && styles.categoryCardSelected,
+              selectedCategory === category.value &&
+                styles.categoryCardSelected,
             ]}
             onPress={() => onSelectCategory(category.value)}
             accessibilityRole="radio"
-            accessibilityState={{ checked: selectedCategory === category.value }}
+            accessibilityState={{
+              checked: selectedCategory === category.value,
+            }}
             accessibilityLabel={category.label}
           >
-            <View style={[styles.categoryIcon, { backgroundColor: getIncidentColor(theme, category.colorKey) + '20' }]}>
-              <Ionicons name={category.icon} size={24} color={getIncidentColor(theme, category.colorKey)} />
+            <View
+              style={[
+                styles.categoryIcon,
+                {
+                  backgroundColor:
+                    getIncidentColor(theme, category.colorKey) + '20',
+                },
+              ]}
+            >
+              <Ionicons
+                name={category.icon}
+                size={24}
+                color={getIncidentColor(theme, category.colorKey)}
+              />
             </View>
             <Text
               style={[
                 styles.categoryLabel,
-                selectedCategory === category.value && styles.categoryLabelSelected,
+                selectedCategory === category.value &&
+                  styles.categoryLabelSelected,
               ]}
             >
               {category.label}
             </Text>
             {selectedCategory === category.value && (
-              <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
+              <Ionicons
+                name="checkmark-circle"
+                size={20}
+                color={theme.colors.primary}
+              />
             )}
           </TouchableOpacity>
         ))}

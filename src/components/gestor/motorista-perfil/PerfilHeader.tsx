@@ -3,7 +3,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text, Image, TouchableOpacity } from 'react-native';
 
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';

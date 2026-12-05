@@ -6,7 +6,6 @@
  * <Marker> (ver BalaoSobreposto).
  */
 
-import React from 'react';
 import { View, Text } from 'react-native';
 
 import { CORES_DE_STATUS_SOBRE_O_MAPA } from '@/components/map/coresSobreOMapa';

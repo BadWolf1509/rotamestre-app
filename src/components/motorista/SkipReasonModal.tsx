@@ -6,7 +6,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useState, useCallback } from 'react';
+import { memo, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, TextInput, Switch } from 'react-native';
 
 import { DesktopModal } from '@/components/desktop/DesktopModal';

@@ -9,7 +9,7 @@
  * abre a rota junto. A confirmação continua no `Dialog` do `DashboardDesktop`.
  */
 
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { MenuDeAcoes } from '@/components/data-table/MenuDeAcoes';

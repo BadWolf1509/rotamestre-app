@@ -4,7 +4,6 @@
  * Exibe Image quando URL resolvida, ou placeholder com inicial quando null.
  */
 
-import React from 'react';
 import { View, Text, Image } from 'react-native';
 
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';

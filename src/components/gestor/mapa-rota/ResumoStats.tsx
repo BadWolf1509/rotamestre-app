@@ -4,7 +4,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { View, Text } from 'react-native';
 
 import { useUnistyles } from '@/utils/styles';

@@ -4,7 +4,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 
 import { Text } from '@/design-system';
@@ -19,7 +19,11 @@ import { MilestoneCard } from '../MilestoneCard';
 import { NoRouteStatus } from '../NoRouteStatus';
 import { WeeklyChart } from '../WeeklyChart';
 
-import type { ExpiredRouteData, LastRouteData, NoRouteStats } from './MainCard.types';
+import type {
+  ExpiredRouteData,
+  LastRouteData,
+  NoRouteStats,
+} from './MainCard.types';
 
 interface MainCardNoRouteProps {
   stats: NoRouteStats;
@@ -43,24 +47,27 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
   const { theme } = useUnistyles();
   const router = useRouter();
 
-  const hasAnyStats = stats.rotasOntem > 0 || stats.paradasOntem > 0 || stats.rotasHoje > 0 || stats.paradasHoje > 0;
+  const hasAnyStats =
+    stats.rotasOntem > 0 ||
+    stats.paradasOntem > 0 ||
+    stats.rotasHoje > 0 ||
+    stats.paradasHoje > 0;
   const workContext = getWorkContext();
 
   const noRouteContext = {
     streak,
     rotasHoje: stats.rotasHoje,
     paradasHoje: stats.paradasHoje,
-    isAboveAverage: milestoneData.averagePerDay > 0 && stats.paradasHoje > milestoneData.averagePerDay,
+    isAboveAverage:
+      milestoneData.averagePerDay > 0 &&
+      stats.paradasHoje > milestoneData.averagePerDay,
   };
 
   return (
     <View style={styles.content}>
       {/* Card de rota expirada */}
       {expiredRoute && !expiredRouteDismissed && (
-        <ExpiredRouteCard
-          data={expiredRoute}
-          onDismiss={dismissExpiredRoute}
-        />
+        <ExpiredRouteCard data={expiredRoute} onDismiss={dismissExpiredRoute} />
       )}
 
       {/* STATUS PRINCIPAL */}
@@ -70,9 +77,11 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
       />
 
       {/* Separador visual */}
-      {(hasAnyStats || milestoneData.nextMilestone || milestoneData.weeklyData.length > 0 || lastRoute || expiredRoute) && (
-        <View style={styles.noRouteDivider} />
-      )}
+      {(hasAnyStats ||
+        milestoneData.nextMilestone ||
+        milestoneData.weeklyData.length > 0 ||
+        lastRoute ||
+        expiredRoute) && <View style={styles.noRouteDivider} />}
 
       {/* Card da última rota concluída hoje */}
       {lastRoute && workContext.isWorkHours && (
@@ -81,9 +90,16 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
 
       {/* Streak Badge */}
       {streak > 0 && workContext.isWorkHours && (
-        <View style={[styles.streakBadge, { backgroundColor: theme.colors.warningBg }]}>
+        <View
+          style={[
+            styles.streakBadge,
+            { backgroundColor: theme.colors.warningBg },
+          ]}
+        >
           <Ionicons name="flame" size={18} color={theme.colors.warning} />
-          <Text style={[styles.streakText, { color: theme.colors.warningText }]}>
+          <Text
+            style={[styles.streakText, { color: theme.colors.warningText }]}
+          >
             {streak} {streak === 1 ? 'dia' : 'dias'} seguidos!
           </Text>
         </View>
@@ -109,22 +125,43 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
         <View style={styles.statsComparison}>
           {/* Coluna HOJE */}
           <View style={styles.statsColumn}>
-            <Text style={[styles.statsColumnHeader, { color: theme.colors.primary }]}>HOJE</Text>
+            <Text
+              style={[
+                styles.statsColumnHeader,
+                { color: theme.colors.primary },
+              ]}
+            >
+              HOJE
+            </Text>
             <View style={styles.statsColumnContent}>
               <View style={styles.miniStat}>
-                <Ionicons name="map-outline" size={14} color={theme.colors.gray500} />
+                <Ionicons
+                  name="map-outline"
+                  size={14}
+                  color={theme.colors.gray500}
+                />
                 <Text style={styles.miniStatValue}>
                   {stats.rotasHoje} {stats.rotasHoje === 1 ? 'rota' : 'rotas'}
                 </Text>
               </View>
               <View style={styles.miniStat}>
-                <Ionicons name="location-outline" size={14} color={theme.colors.gray500} />
+                <Ionicons
+                  name="location-outline"
+                  size={14}
+                  color={theme.colors.gray500}
+                />
                 <Text style={styles.miniStatValue}>
-                  {stats.paradasHoje > 0 ? `${stats.paradasHoje} paradas` : '--'}
+                  {stats.paradasHoje > 0
+                    ? `${stats.paradasHoje} paradas`
+                    : '--'}
                 </Text>
               </View>
               <View style={styles.miniStat}>
-                <Ionicons name="speedometer-outline" size={14} color={theme.colors.gray500} />
+                <Ionicons
+                  name="speedometer-outline"
+                  size={14}
+                  color={theme.colors.gray500}
+                />
                 <Text style={styles.miniStatValue}>
                   {stats.distanciaHoje > 0 ? `${stats.distanciaHoje} km` : '--'}
                 </Text>
@@ -137,24 +174,64 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
 
           {/* Coluna ONTEM */}
           <View style={styles.statsColumn}>
-            <Text style={[styles.statsColumnHeader, { color: theme.colors.gray500 }]}>ONTEM</Text>
+            <Text
+              style={[
+                styles.statsColumnHeader,
+                { color: theme.colors.gray500 },
+              ]}
+            >
+              ONTEM
+            </Text>
             <View style={styles.statsColumnContent}>
               <View style={styles.miniStat}>
-                <Ionicons name="map-outline" size={14} color={theme.colors.gray400} />
-                <Text style={[styles.miniStatValue, { color: theme.colors.gray600 }]}>
-                  {stats.rotasOntem > 0 ? `${stats.rotasOntem} ${stats.rotasOntem === 1 ? 'rota' : 'rotas'}` : '--'}
+                <Ionicons
+                  name="map-outline"
+                  size={14}
+                  color={theme.colors.gray400}
+                />
+                <Text
+                  style={[
+                    styles.miniStatValue,
+                    { color: theme.colors.gray600 },
+                  ]}
+                >
+                  {stats.rotasOntem > 0
+                    ? `${stats.rotasOntem} ${stats.rotasOntem === 1 ? 'rota' : 'rotas'}`
+                    : '--'}
                 </Text>
               </View>
               <View style={styles.miniStat}>
-                <Ionicons name="location-outline" size={14} color={theme.colors.gray400} />
-                <Text style={[styles.miniStatValue, { color: theme.colors.gray600 }]}>
-                  {stats.paradasOntem > 0 ? `${stats.paradasOntem} paradas` : '--'}
+                <Ionicons
+                  name="location-outline"
+                  size={14}
+                  color={theme.colors.gray400}
+                />
+                <Text
+                  style={[
+                    styles.miniStatValue,
+                    { color: theme.colors.gray600 },
+                  ]}
+                >
+                  {stats.paradasOntem > 0
+                    ? `${stats.paradasOntem} paradas`
+                    : '--'}
                 </Text>
               </View>
               <View style={styles.miniStat}>
-                <Ionicons name="speedometer-outline" size={14} color={theme.colors.gray400} />
-                <Text style={[styles.miniStatValue, { color: theme.colors.gray600 }]}>
-                  {stats.distanciaOntem > 0 ? `${stats.distanciaOntem} km` : '--'}
+                <Ionicons
+                  name="speedometer-outline"
+                  size={14}
+                  color={theme.colors.gray400}
+                />
+                <Text
+                  style={[
+                    styles.miniStatValue,
+                    { color: theme.colors.gray600 },
+                  ]}
+                >
+                  {stats.distanciaOntem > 0
+                    ? `${stats.distanciaOntem} km`
+                    : '--'}
                 </Text>
               </View>
             </View>
@@ -169,14 +246,22 @@ export const MainCardNoRoute = memo(function MainCardNoRoute({
             style={styles.quickLink}
             onPress={() => router.push('/motorista/historico')}
           >
-            <Ionicons name="time-outline" size={16} color={theme.colors.gray500} />
+            <Ionicons
+              name="time-outline"
+              size={16}
+              color={theme.colors.gray500}
+            />
             <Text style={styles.quickLinkText}>Ver histórico</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.quickLink}
             onPress={() => router.push('/motorista/desempenho')}
           >
-            <Ionicons name="stats-chart-outline" size={16} color={theme.colors.gray500} />
+            <Ionicons
+              name="stats-chart-outline"
+              size={16}
+              color={theme.colors.gray500}
+            />
             <Text style={styles.quickLinkText}>Ver desempenho</Text>
           </TouchableOpacity>
         </View>

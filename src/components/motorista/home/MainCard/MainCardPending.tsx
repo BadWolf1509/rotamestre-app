@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { Text } from '@/design-system';

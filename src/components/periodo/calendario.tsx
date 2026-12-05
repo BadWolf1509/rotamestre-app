@@ -3,7 +3,6 @@
  * usados pelo `PainelPersonalizado` (seletor de período).
  */
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { useDefaultStyles } from 'react-native-ui-datepicker';
 
 import { useUnistyles } from '@/utils/styles';

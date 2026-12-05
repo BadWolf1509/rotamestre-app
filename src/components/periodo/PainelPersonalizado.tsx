@@ -7,7 +7,7 @@
  */
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import DateRangePicker from 'react-native-ui-datepicker';
 

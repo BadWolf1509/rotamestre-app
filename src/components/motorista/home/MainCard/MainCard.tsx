@@ -3,7 +3,6 @@
  * Composes state-specific subcomponents based on current route status
  */
 
-import React from 'react';
 import { Animated } from 'react-native';
 
 import { useMainCardData } from '@/hooks/main-card-data';
@@ -51,27 +50,27 @@ export function MainCard({
     dismissExpiredRoute,
   } = useMainCardData({ motoristaId, state });
 
-  const {
-    fadeAnim,
-    slideAnim,
-    celebrationScale,
-    celebrationOpacity,
-  } = useMainCardAnimations({ state });
+  const { fadeAnim, slideAnim, celebrationScale, celebrationOpacity } =
+    useMainCardAnimations({ state });
 
   // Calcular distância real até a parada atual ou próxima
   const targetStop = currentStop || nextStop;
   const distanceInfo = useDistanceToStop(
     location,
-    targetStop ? { latitude: targetStop.latitude, longitude: targetStop.longitude } : null,
-    { enabled: !!targetStop && !!location }
+    targetStop
+      ? { latitude: targetStop.latitude, longitude: targetStop.longitude }
+      : null,
+    { enabled: !!targetStop && !!location },
   );
 
   // Calcular distância até primeira parada (para estado pending)
-  const firstStop = paradas.find(p => p.is_checkpoint !== false);
+  const firstStop = paradas.find((p) => p.is_checkpoint !== false);
   const firstStopDistance = useDistanceToStop(
     location,
-    firstStop ? { latitude: firstStop.latitude, longitude: firstStop.longitude } : null,
-    { enabled: state === 'pending' && !!firstStop && !!location }
+    firstStop
+      ? { latitude: firstStop.latitude, longitude: firstStop.longitude }
+      : null,
+    { enabled: state === 'pending' && !!firstStop && !!location },
   );
 
   // Hook de milestones para estado no-route e completed
@@ -130,12 +129,7 @@ export function MainCard({
         );
 
       case 'ready-to-complete':
-        return (
-          <MainCardReadyToComplete
-            route={route}
-            paradas={paradas}
-          />
-        );
+        return <MainCardReadyToComplete route={route} paradas={paradas} />;
 
       case 'completed':
         return (
