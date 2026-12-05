@@ -59,7 +59,7 @@ export default function ConfiguracoesGestorScreen() {
         setLoading(false);
       }
     }
-    loadSettings();
+    void loadSettings();
   }, []);
 
   // Muda na hora; a gravação corre por trás. Sem rede, a escolha fica no

@@ -235,7 +235,7 @@ export function ParadaBottomSheet({
             <TouchableOpacity
               style={styles.actionButton}
               onPress={() => {
-                onMarkComplete(parada);
+                void onMarkComplete(parada);
                 onClose();
               }}
               activeOpacity={0.8}

@@ -112,7 +112,7 @@ export function SwipeableRow({
   const tocarAcao = async (action: SwipeAction) => {
     await mediumHaptic();
     swipeableRef.current?.close();
-    action.onPress();
+    void action.onPress();
   };
 
   const renderActions = (

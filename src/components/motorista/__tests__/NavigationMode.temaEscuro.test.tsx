@@ -111,9 +111,11 @@ const mockLogica = {
   isEntrega: true,
   formatDistance: jest.fn(),
   getSpeedColor: jest.fn(),
-  loadPreferences: jest.fn(),
-  startNavigation: jest.fn(),
-  stopNavigation: jest.fn(),
+  // Estas três devolvem Promise na interface (`src/hooks/navigation/types.ts`):
+  // um `jest.fn()` nu devolve `undefined` e quebra quem trata a rejeição.
+  loadPreferences: jest.fn(() => Promise.resolve()),
+  startNavigation: jest.fn(() => Promise.resolve()),
+  stopNavigation: jest.fn(() => Promise.resolve()),
   updateLocationFromCoords: jest.fn(),
 };
 

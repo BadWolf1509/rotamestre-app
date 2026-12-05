@@ -57,7 +57,7 @@ export function useLocationTracking(
         longitude: location.coords.longitude,
       };
 
-      cameraRef.current?.setStop({
+      void cameraRef.current?.setStop({
         center: toLngLat(newUserLocation),
         zoom: zoomFromLongitudeDelta(0.01),
         // A seleção de um pino põe padding no topo (useBalaoSobreposto). Um

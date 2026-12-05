@@ -1,10 +1,10 @@
-import { Platform } from "react-native";
+import { Platform } from 'react-native';
 
-import type { Notificacao } from "@/types/notifications";
-import { notifyGenericWeb } from "@/utils/browserNotification";
-import { warningHaptic } from "@/utils/haptics";
-import { playNotificationSound } from "@/utils/notificationSound";
-import { toast } from "@/utils/toast";
+import type { Notificacao } from '@/types/notifications';
+import { notifyGenericWeb } from '@/utils/browserNotification';
+import { warningHaptic } from '@/utils/haptics';
+import { playNotificationSound } from '@/utils/notificationSound';
+import { toast } from '@/utils/toast';
 
 /**
  * Triggers multi-platform feedback for a new notification:
@@ -13,15 +13,15 @@ import { toast } from "@/utils/toast";
  * - Both: in-app toast
  */
 export function triggerNewNotificationFeedback(notification: Notificacao) {
-  if (Platform.OS === "web") {
+  if (Platform.OS === 'web') {
     notifyGenericWeb(
       notification.titulo,
-      notification.mensagem || "Nova notificação",
+      notification.mensagem || 'Nova notificação',
     );
-    playNotificationSound();
+    void playNotificationSound();
   } else {
-    warningHaptic();
-    playNotificationSound();
+    void warningHaptic();
+    void playNotificationSound();
   }
-  toast.info(notification.mensagem || "Nova notificação", notification.titulo);
+  toast.info(notification.mensagem || 'Nova notificação', notification.titulo);
 }

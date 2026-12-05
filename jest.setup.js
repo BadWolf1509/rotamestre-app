@@ -288,6 +288,20 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   multiRemove: jest.fn(() => Promise.resolve(null)),
 }));
 
+// Mock expo-linking. As quatro funções que o app usa devolvem Promise na API
+// real, e é por isso que o `no-floating-promises` acusa quem as chama sem
+// tratar. O automock do jest-expo devolvia `undefined`, então todo `.catch`,
+// `.then` ou `await` com uso do valor quebrava no teste com
+// "Cannot read properties of undefined" — um mock que mente sobre a API deixa
+// passar código errado e reprova código certo. Medido em 05/12/2026: 12 testes
+// em 3 suítes caíram assim ao tratar as promessas soltas.
+jest.mock('expo-linking', () => ({
+  openURL: jest.fn(() => Promise.resolve(true)),
+  openSettings: jest.fn(() => Promise.resolve()),
+  canOpenURL: jest.fn(() => Promise.resolve(true)),
+  sendIntent: jest.fn(() => Promise.resolve()),
+}));
+
 // Mock @mapbox/polyline
 jest.mock('@mapbox/polyline', () => ({
   decode: jest.fn(() => [[0, 0], [1, 1]]),

@@ -233,7 +233,7 @@ export function NotificationDataProvider({
 
   // Initial load
   useEffect(() => {
-    loadNotifications();
+    void loadNotifications();
   }, [loadNotifications]);
 
   // Realtime subscription (INSERT/UPDATE via Supabase postgres_changes)

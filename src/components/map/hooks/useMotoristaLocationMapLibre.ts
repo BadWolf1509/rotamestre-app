@@ -73,7 +73,7 @@ export function useMotoristaLocationMapLibre(
       }
     };
 
-    loadLastLocation();
+    void loadLastLocation();
 
     return () => {
       cancelled = true;
@@ -102,7 +102,7 @@ export function useMotoristaLocationMapLibre(
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, [rotaId, realtime]);
 

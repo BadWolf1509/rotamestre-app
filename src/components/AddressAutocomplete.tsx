@@ -439,7 +439,7 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
         case 'Enter':
           if (selectedIndexRef.current >= 0) {
             ke.preventDefault();
-            handleSelectSuggestionRef.current(
+            void handleSelectSuggestionRef.current(
               suggestionsRef.current[selectedIndexRef.current],
             );
           }

@@ -13,9 +13,9 @@ import { ParadaCard } from '../ParadaCard';
 import type { Parada } from '../types';
 
 // Mock dependencies
-jest.mock('expo-linking', () => ({
-  openURL: jest.fn(),
-}));
+// `expo-linking` é mockado no `jest.setup.js`, com as quatro funções devolvendo
+// Promise como na API real. O mock local que ficava aqui devolvia `undefined` e
+// quebrava quem trata a rejeição do `openURL`.
 
 jest.mock('@/utils/styles', () => {
   const theme = {

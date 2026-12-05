@@ -78,7 +78,11 @@ export default function CameraUpload({
         setOfflinePhotoPath(path);
       }
     };
-    checkOfflinePhoto();
+    // Lê o AsyncStorage sem try/catch próprio. Falhar em silêncio esconde que
+    // existe foto pendente de sincronizar para esta parada.
+    checkOfflinePhoto().catch((erro) => {
+      logger.warn('[CameraUpload] Falha ao checar a foto offline', erro);
+    });
   }, [paradaId]);
 
   // Recupera a foto tirada logo antes de o Android recriar a Activity. Ver
@@ -118,7 +122,7 @@ export default function CameraUpload({
       if (!cancelado) setSelectedImage(compressedUri);
     };
 
-    recuperarFotoPendente();
+    void recuperarFotoPendente();
 
     return () => {
       cancelado = true;
@@ -374,7 +378,7 @@ export default function CameraUpload({
   const showOptions = () => {
     if (Platform.OS === 'web') {
       // No web, apenas galeria funciona
-      openGallery();
+      void openGallery();
     } else {
       Alert.alert('Adicionar Foto', 'Escolha uma opção:', [
         {

@@ -77,7 +77,7 @@ export default function EditarPerfil() {
   }, [router, reset, showError]);
 
   useEffect(() => {
-    loadUsuario();
+    void loadUsuario();
   }, [loadUsuario]);
 
   const salvar = handleSubmit(async ({ nome, telefone }) => {

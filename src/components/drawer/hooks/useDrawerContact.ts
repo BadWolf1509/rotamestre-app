@@ -95,7 +95,11 @@ export function useDrawerContact({ onClose }: UseDrawerContactOptions) {
           {
             text: '📞 Ligar',
             onPress: () => {
-              Linking.openURL(`tel:+${telefone}`);
+              // O `await Linking.openURL` logo acima (abrir o WhatsApp) já trata
+              // o erro; estes dois, dentro de `onPress`, ficavam sem nada.
+              Linking.openURL(`tel:+${telefone}`).catch((erro) => {
+                logger.warn('[useDrawerContact] Falha ao ligar', erro);
+              });
               onClose();
             },
           },
@@ -107,7 +111,9 @@ export function useDrawerContact({ onClose }: UseDrawerContactOptions) {
             onPress: () => {
               Linking.openURL(
                 `mailto:${gestorData.email}?subject=Contato%20Motorista&body=${encodeURIComponent(message)}`,
-              );
+              ).catch((erro) => {
+                logger.warn('[useDrawerContact] Falha ao abrir o e-mail', erro);
+              });
               onClose();
             },
           });
@@ -128,7 +134,7 @@ export function useDrawerContact({ onClose }: UseDrawerContactOptions) {
     (reason: ContactReason) => {
       setShowContactModal(false);
       if (gestorDataForModal) {
-        openContactWithReason(gestorDataForModal, reason);
+        void openContactWithReason(gestorDataForModal, reason);
       }
     },
     [gestorDataForModal, openContactWithReason],
@@ -147,7 +153,10 @@ export function useDrawerContact({ onClose }: UseDrawerContactOptions) {
           },
           (buttonIndex) => {
             if (buttonIndex < CONTACT_REASONS.length) {
-              openContactWithReason(gestorData, CONTACT_REASONS[buttonIndex]);
+              void openContactWithReason(
+                gestorData,
+                CONTACT_REASONS[buttonIndex],
+              );
             }
           },
         );

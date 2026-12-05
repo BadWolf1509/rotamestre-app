@@ -223,7 +223,7 @@ export default function MotoristaPerfil() {
       setLoading(true);
       if (await loadData()) setLoading(false);
     };
-    load();
+    void load();
   }, [loadData]);
 
   // Pull to refresh

@@ -89,7 +89,7 @@ export function ThemeSettings({
       }
     };
 
-    loadPreferences();
+    void loadPreferences();
 
     return () => {
       mounted = false;

@@ -172,7 +172,7 @@ function IncidentReportWizardComponent({
       }
     };
 
-    restaurar();
+    void restaurar();
 
     return () => {
       cancelado = true;
@@ -180,7 +180,7 @@ function IncidentReportWizardComponent({
   }, [visible, paradaId]);
 
   const resetWizard = useCallback(() => {
-    limparRascunhoIncidente();
+    void limparRascunhoIncidente();
     setCurrentStep(0);
     setSelectedCategory('');
     setDescription('');

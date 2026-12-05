@@ -438,7 +438,7 @@ export default function GestaoRotas() {
                 style={{ padding: theme.spacing.sm }}
                 onPress={() => {
                   setShowExportMenu(false);
-                  exportarParaCSV();
+                  void exportarParaCSV();
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Exportar rotas para CSV"
@@ -456,7 +456,7 @@ export default function GestaoRotas() {
                 style={{ padding: theme.spacing.sm }}
                 onPress={() => {
                   setShowExportMenu(false);
-                  exportarParaXLSX();
+                  void exportarParaXLSX();
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Exportar rotas para Excel XLSX"
@@ -763,7 +763,7 @@ export default function GestaoRotas() {
             variant="outline"
             onPress={() => {
               setMostrarOpcoesExportar(false);
-              exportarParaCSV();
+              void exportarParaCSV();
             }}
           />
           <Button
@@ -771,7 +771,7 @@ export default function GestaoRotas() {
             variant="outline"
             onPress={() => {
               setMostrarOpcoesExportar(false);
-              exportarParaXLSX();
+              void exportarParaXLSX();
             }}
           />
           <Button

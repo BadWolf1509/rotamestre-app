@@ -225,7 +225,7 @@ export function RouteTimeline({
     )
       return;
     const timer = setTimeout(() => {
-      markAllAsSeen(events.map((e) => ({ timestamp: e.timestamp })));
+      void markAllAsSeen(events.map((e) => ({ timestamp: e.timestamp })));
       hasMarkedAsSeen.current = true;
     }, 1500);
     return () => clearTimeout(timer);

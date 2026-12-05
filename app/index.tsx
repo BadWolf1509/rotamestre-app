@@ -64,7 +64,7 @@ function IndexContent() {
 
   useEffect(() => {
     montadaRef.current = true;
-    checkSessionAndRedirect();
+    void checkSessionAndRedirect();
     return () => {
       montadaRef.current = false;
     };

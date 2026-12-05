@@ -99,7 +99,7 @@ export function TimelineCollapsible({
       }
     }
 
-    fetchPreview();
+    void fetchPreview();
 
     return () => {
       cancelled = true;

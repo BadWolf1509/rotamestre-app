@@ -86,7 +86,7 @@ export default function EditarPerfilGestor() {
   }, [reset, router, showError]);
 
   useEffect(() => {
-    loadUsuario();
+    void loadUsuario();
   }, [loadUsuario]);
 
   // Volta à tela de onde veio (o perfil): `push`/`replace` empilhavam outra

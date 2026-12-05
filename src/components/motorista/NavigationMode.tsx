@@ -27,6 +27,7 @@ import {
   type OpcoesDoWatcher,
 } from '@/hooks/useLocationWatcher';
 import { useRevalidarPermissaoDeLocalizacao } from '@/hooks/useRevalidarPermissaoDeLocalizacao';
+import { logger } from '@/lib/logger';
 import {
   OPENFREEMAP_STYLE_URL,
   toLineString,
@@ -138,13 +139,23 @@ export function NavigationMode({
       await loadPreferences();
       setIsInitializing(false);
     };
-    iniciar();
+    // Se `startNavigation` ou `loadPreferences` rejeitar, o `setIsInitializing(false)`
+    // acima nunca roda e a tela de navegação fica presa em "inicializando",
+    // sem nada no console. O `.catch` não desfaz o travamento — só deixa rastro
+    // de que ele aconteceu.
+    iniciar().catch((erro) => {
+      logger.warn('[NavigationMode] Falha ao iniciar a navegação', erro);
+    });
   }, [startNavigation, loadPreferences, setIsInitializing]);
 
-  // Parar o serviço só ao sair da navegação.
+  // Parar o serviço só ao sair da navegação. Cleanup não pode aguardar, mas a
+  // falha importa: `stopTracking` que rejeita deixa o serviço em primeiro plano
+  // rodando depois de sair da tela — GPS e bateria ligados sem navegação.
   useEffect(
     () => () => {
-      stopNavigation();
+      stopNavigation().catch((erro) => {
+        logger.warn('[NavigationMode] Falha ao parar o rastreamento', erro);
+      });
     },
     [stopNavigation],
   );
@@ -186,7 +197,11 @@ export function NavigationMode({
         COPY_LOCALIZACAO,
         showConfirm,
       );
-    })();
+      // Sem try/catch dentro: se `pedirPermissao` rejeitar, a navegação segue
+      // achando que não há permissão, e ninguém fica sabendo por quê.
+    })().catch((erro) => {
+      logger.warn('[NavigationMode] Falha ao checar a localização', erro);
+    });
 
     return () => {
       cancelado = true;
@@ -294,7 +309,7 @@ export function NavigationMode({
   useEffect(() => {
     if (distance !== null && distance < 100 && !isPulsingRef.current) {
       isPulsingRef.current = true;
-      triggerHaptic('success');
+      void triggerHaptic('success');
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -333,8 +348,8 @@ export function NavigationMode({
   // Recenter map on user location
   const recenterMap = useCallback(() => {
     if (cameraRef.current && userLocation) {
-      triggerHaptic('impact');
-      cameraRef.current.setStop({
+      void triggerHaptic('impact');
+      void cameraRef.current.setStop({
         center: toLngLat(userLocation),
         zoom: zoomFromLongitudeDelta(0.005),
         padding: {
@@ -357,7 +372,7 @@ export function NavigationMode({
   // aplica na hora (alertas, velocímetro, raio).
   const fecharConfiguracoes = useCallback(() => {
     setShowSettings(false);
-    loadPreferences();
+    void loadPreferences();
   }, [setShowSettings, loadPreferences]);
 
   // Loading state

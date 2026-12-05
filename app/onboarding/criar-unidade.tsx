@@ -63,7 +63,7 @@ function CriarUnidadeScreen() {
   useEffect(() => {
     let cancelado = false;
 
-    (async () => {
+    void (async () => {
       try {
         const { data } = await supabase.auth.getUser();
         const user = data?.user;

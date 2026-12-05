@@ -79,7 +79,7 @@ export default function PerfilGestor() {
     });
 
   useEffect(() => {
-    loadUsuario();
+    void loadUsuario();
   }, []);
 
   // Sincronizar profile com usuario local (para dados extras como unidades)

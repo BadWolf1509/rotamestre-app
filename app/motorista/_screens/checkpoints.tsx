@@ -205,21 +205,27 @@ export default function CheckpointsMotorista() {
           // carregamento da tela e o toque): explica e mostra o estado real.
           if (ehRecusaPorRotaEncerrada(result.error)) {
             showWarning('Rota encerrada', MENSAGEM_RETOMAR_ROTA_ENCERRADA);
-            refreshRoute();
+            void refreshRoute();
             return;
           }
           throw result.error;
         }
 
         // Log é fire-and-forget (não bloqueia a operação)
-        logParadaAction(userData!.id, parada.id, route!.id, 'parada_retomada', {
-          endereco: parada.endereco,
-          tipo: parada.tipo,
-          ordem: parada.ordem,
-        });
+        void logParadaAction(
+          userData!.id,
+          parada.id,
+          route!.id,
+          'parada_retomada',
+          {
+            endereco: parada.endereco,
+            tipo: parada.tipo,
+            ordem: parada.ordem,
+          },
+        );
 
         showSuccess('Parada Retomada', 'Parada voltou para pendente');
-        refreshRoute();
+        void refreshRoute();
       } catch (error: unknown) {
         logger.error('Erro ao retomar parada:', error);
         showError(error);
@@ -276,7 +282,7 @@ export default function CheckpointsMotorista() {
 
   // Handlers para o ParadaCard
   const handleNavegar = useCallback((parada: Parada) => {
-    abrirNavegacao({
+    void abrirNavegacao({
       latitude: parada.latitude,
       longitude: parada.longitude,
       endereco: parada.endereco,
@@ -563,7 +569,7 @@ export default function CheckpointsMotorista() {
             }}
             onSubmit={(report) => {
               logger.debug('Incidente reportado:', report);
-              refreshRoute(); // Contexto atualiza automaticamente
+              void refreshRoute(); // Contexto atualiza automaticamente
             }}
             paradaId={selectedParadaForIncident.id}
             rotaId={route.id}

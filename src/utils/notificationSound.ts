@@ -91,7 +91,7 @@ export async function playNotificationSound(): Promise<void> {
   // or fall back to a simple beep
   try {
     // Try Web Audio approach first (works on newer React Native)
-    playMobileNotificationSound();
+    void playMobileNotificationSound();
   } catch (error) {
     logger.error(
       '[NotificationSound] Error playing notification sound:',

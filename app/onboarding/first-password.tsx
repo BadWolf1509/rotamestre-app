@@ -59,7 +59,11 @@ function FirstPasswordContent() {
       } = await supabase.auth.getUser();
       setUser(currentUser);
     }
-    loadUser();
+    // `auth.getUser()` é rede: sem tratamento, uma falha deixa `user` nulo e a
+    // tela de primeira senha sem saber de quem é a senha, sem rastro nenhum.
+    loadUser().catch((erro) => {
+      logger.warn('[first-password] Falha ao carregar o usuário', erro);
+    });
   }, []);
 
   /** Grava `primeira_senha = false`. A RLS recusa sem erro: confere a linha. */

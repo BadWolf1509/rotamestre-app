@@ -73,7 +73,7 @@ export const ParadaCard = memo<ParadaCardProps>(
         prevStatusRef.current === 'pendente' &&
         parada.status === 'concluida'
       ) {
-        successHaptic();
+        void successHaptic();
 
         Animated.sequence([
           Animated.timing(scaleAnim, {

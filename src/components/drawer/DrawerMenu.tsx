@@ -72,7 +72,7 @@ export function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
   const handleAction = useCallback(
     (action: string) => {
       if (action === 'contactGestor') {
-        handleContactGestor();
+        void handleContactGestor();
       }
     },
     [handleContactGestor],

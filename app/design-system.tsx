@@ -1889,7 +1889,7 @@ Animated.timing(value, {
                   URL.revokeObjectURL(url);
                   showToast('success');
                 } else {
-                  Clipboard.setStringAsync(content);
+                  void Clipboard.setStringAsync(content);
                   showToast('info');
                 }
               }}
@@ -1944,7 +1944,7 @@ Animated.timing(value, {
                   URL.revokeObjectURL(url);
                   showToast('success');
                 } else {
-                  Clipboard.setStringAsync(cssVars);
+                  void Clipboard.setStringAsync(cssVars);
                   showToast('info');
                 }
               }}
@@ -1984,7 +1984,7 @@ export type DesignTokens = typeof designTokens;
                   URL.revokeObjectURL(url);
                   showToast('success');
                 } else {
-                  Clipboard.setStringAsync(tsContent);
+                  void Clipboard.setStringAsync(tsContent);
                   showToast('info');
                 }
               }}

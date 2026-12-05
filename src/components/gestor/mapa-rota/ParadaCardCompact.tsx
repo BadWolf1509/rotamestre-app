@@ -16,6 +16,7 @@ import {
 } from '@/constants/statusConfig';
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';
 import { podeAlterarParada } from '@/lib/gestor/paradaEditavel';
+import { logger } from '@/lib/logger';
 import { telefoneInternacional } from '@/lib/phone';
 import { withOpacity } from '@/utils/color';
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -62,14 +63,20 @@ export const ParadaCardCompact = React.memo<ParadaCardCompactProps>(
     const handlePhonePress = useCallback(() => {
       if (parada.telefone) {
         const phoneNumber = parada.telefone.replace(/\D/g, '');
-        Linking.openURL(`tel:${phoneNumber}`);
+        // `openURL` rejeita quando não há app para o esquema. Sem tratamento, o
+        // toque não faz nada e não deixa rastro de por quê.
+        Linking.openURL(`tel:${phoneNumber}`).catch((erro) => {
+          logger.warn('[ParadaCardCompact] Falha ao abrir o discador', erro);
+        });
       }
     }, [parada.telefone]);
 
     const handleWhatsAppPress = useCallback(() => {
       const formattedPhone = telefoneInternacional(parada.telefone);
       if (formattedPhone) {
-        Linking.openURL(`https://wa.me/${formattedPhone}`);
+        Linking.openURL(`https://wa.me/${formattedPhone}`).catch((erro) => {
+          logger.warn('[ParadaCardCompact] Falha ao abrir o WhatsApp', erro);
+        });
       }
     }, [parada.telefone]);
 
