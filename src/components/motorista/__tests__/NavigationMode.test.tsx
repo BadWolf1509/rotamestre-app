@@ -825,3 +825,65 @@ describe('Serviço de localização ao trocar de parada', () => {
     expect(LocationTrackingService.stopTracking).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Falha ao ligar a navegação não prende a tela no carregamento.
+ *
+ * POR QUE EXISTE. Hoje `startTracking` e `getNavigationPreferences` não
+ * rejeitam (tratam o próprio erro), mas o contrato do hook é `Promise`. Se um
+ * deles passar a rejeitar, o `setIsInitializing(false)` ficava para trás e o
+ * motorista via "Preparando navegação..." para sempre, sem mapa nem botões.
+ */
+describe('Falha ao iniciar a navegação', () => {
+  const LocationTrackingService = jest.requireMock(
+    '@/services/locationTracking',
+  ).default;
+  const { logger } = jest.requireActual('@/lib/logger');
+
+  const props = {
+    currentStop: {
+      id: 'p1',
+      endereco: 'Rua p1',
+      latitude: -23.56,
+      longitude: -46.64,
+      ordem: 1,
+      status: 'pendente',
+      tipo: 'entrega',
+    },
+    nextStop: null,
+    paradas: [],
+    rotaId: 'rota-1',
+    onComplete: jest.fn(),
+    onSkip: jest.fn(),
+    onExit: jest.fn(),
+  };
+
+  it('startTracking que rejeita: a tela sai do carregamento e mostra o mapa', async () => {
+    const aviso = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    LocationTrackingService.startTracking.mockRejectedValueOnce(
+      new Error('falhou'),
+    );
+
+    const { findByTestId, queryByText } = render(<NavigationMode {...props} />);
+
+    expect(await findByTestId('map-view')).toBeTruthy();
+    expect(queryByText('Preparando navegação...')).toBeNull();
+    await waitFor(() =>
+      expect(aviso).toHaveBeenCalledWith(
+        '[NavigationMode] Falha ao iniciar a navegação',
+        expect.any(Error),
+      ),
+    );
+    aviso.mockRestore();
+  });
+
+  it('preferências que rejeitam: a tela sai do carregamento e mostra o mapa', async () => {
+    LocationTrackingService.getNavigationPreferences.mockRejectedValueOnce(
+      new Error('falhou'),
+    );
+
+    const { findByTestId } = render(<NavigationMode {...props} />);
+
+    expect(await findByTestId('map-view')).toBeTruthy();
+  });
+});
