@@ -344,10 +344,11 @@ module.exports = [
   {
     // Promessa solta (type-aware): `app/` e `src/` inteiros. Até 05/12/2026 valia só em
     // `src/lib`, `src/hooks` e `src/services`, com a justificativa de que o type-aware custava
-    // tempo de lint — medido, não custa: o programa TypeScript já é construído por causa dessas
-    // três pastas (só `src/hooks` tem ~190 arquivos), e esse é o custo caro. Estender a cobertura
-    // reaproveita o programa pronto e poupa o parser de alternar entre dois modos; o `npm run
-    // lint` saiu de 42-47 s para 34-39 s, os dois aquecidos.
+    // tempo de lint. Custa pouco: o programa TypeScript já era construído por causa dessas três
+    // pastas (só `src/hooks` tem ~190 arquivos), e esse é o custo caro. Medido no passo `Lint
+    // check` do CI: 22 s com três pastas (#800) contra 28 s com tudo (#801), uma amostra de cada.
+    // Localmente, com cache quente, a cobertura total chegou a sair mais rápida (34-39 s contra
+    // 42-47 s) — não use número local para decidir isso.
     //
     // O efeito colateral de ligar `project` aqui é que TODAS as regras ganham tipos nestes
     // arquivos — era por isso que 125 imports mortos de React passavam batido fora das três
