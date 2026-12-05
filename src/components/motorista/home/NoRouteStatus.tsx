@@ -48,7 +48,7 @@ export function NoRouteStatus({
             duration: 1500,
             useNativeDriver: true,
           }),
-        ])
+        ]),
       );
       pulse.start();
 
@@ -113,9 +113,7 @@ export function NoRouteStatus({
             size={14}
             color={theme.colors.gray400}
           />
-          <Text style={styles.waitingText}>
-            Notificação automática ativada
-          </Text>
+          <Text style={styles.waitingText}>Notificação automática ativada</Text>
         </View>
       )}
     </View>

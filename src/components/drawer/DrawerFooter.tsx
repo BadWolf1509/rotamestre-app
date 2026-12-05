@@ -15,7 +15,11 @@ interface DrawerFooterProps {
   onLogout: () => void;
 }
 
-export function DrawerFooter({ isMotorista, onNavigateProfile, onLogout }: DrawerFooterProps) {
+export function DrawerFooter({
+  isMotorista,
+  onNavigateProfile,
+  onLogout,
+}: DrawerFooterProps) {
   return (
     <View style={styles.footer}>
       {/* Meu Perfil apenas para gestor (motorista já tem no menu) */}
@@ -30,7 +34,11 @@ export function DrawerFooter({ isMotorista, onNavigateProfile, onLogout }: Drawe
         </TouchableOpacity>
       )}
 
-      <TouchableOpacity style={styles.footerItem} onPress={onLogout} activeOpacity={0.7}>
+      <TouchableOpacity
+        style={styles.footerItem}
+        onPress={onLogout}
+        activeOpacity={0.7}
+      >
         <Text style={styles.footerIcon}>🚪</Text>
         <Text style={styles.footerLabel}>Sair</Text>
       </TouchableOpacity>

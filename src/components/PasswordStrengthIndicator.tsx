@@ -19,13 +19,16 @@ export function PasswordStrengthIndicator({ password }: Props) {
     <View style={styles.container}>
       {/* Barra de progresso */}
       <View style={styles.barContainer}>
-        <View style={[styles.bar, { width: barWidth as DimensionValue, backgroundColor: color }]} />
+        <View
+          style={[
+            styles.bar,
+            { width: barWidth as DimensionValue, backgroundColor: color },
+          ]}
+        />
       </View>
 
       {/* Label */}
-      <Text style={[styles.label, { color }]}>
-        Força: {label}
-      </Text>
+      <Text style={[styles.label, { color }]}>Força: {label}</Text>
 
       {/* Feedback */}
       {feedback.length > 0 && (

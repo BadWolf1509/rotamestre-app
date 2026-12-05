@@ -20,7 +20,10 @@ interface MilestoneCardProps {
  * MilestoneCard - Card de progresso memoizado
  * Memoizado para evitar re-renders desnecessários quando renderizado em listas
  */
-export const MilestoneCard = memo(function MilestoneCard({ data, compact = false }: MilestoneCardProps) {
+export const MilestoneCard = memo(function MilestoneCard({
+  data,
+  compact = false,
+}: MilestoneCardProps) {
   const { theme } = useUnistyles();
   const progressAnim = useRef(new Animated.Value(0)).current;
 
@@ -58,28 +61,40 @@ export const MilestoneCard = memo(function MilestoneCard({ data, compact = false
     return (
       <View style={[styles.container, compact && styles.containerCompact]}>
         <View style={styles.header}>
-          <View style={[styles.iconContainer, { backgroundColor: theme.colors.successBg }]}>
+          <View
+            style={[
+              styles.iconContainer,
+              { backgroundColor: theme.colors.successBg },
+            ]}
+          >
             <Ionicons name="trophy" size={18} color={theme.colors.success} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.title}>Mestre das Entregas!</Text>
-            <Text style={styles.subtitle}>{data.totalEntregas} entregas realizadas</Text>
+            <Text style={styles.subtitle}>
+              {data.totalEntregas} entregas realizadas
+            </Text>
           </View>
         </View>
       </View>
     );
   }
 
-  const milestoneMsg = data.nextMilestone ? getMilestoneMessage(data.nextMilestone) : null;
+  const milestoneMsg = data.nextMilestone
+    ? getMilestoneMessage(data.nextMilestone)
+    : null;
 
   // Cor baseada no progresso proporcional (displayProgress já calculado acima)
   const getProgressColor = (pct: number) => {
-    if (pct >= 90) return { color: theme.colors.success, bg: theme.colors.successBg };
-    if (pct >= 50) return { color: theme.colors.primary, bg: theme.colors.primaryBg };
+    if (pct >= 90)
+      return { color: theme.colors.success, bg: theme.colors.successBg };
+    if (pct >= 50)
+      return { color: theme.colors.primary, bg: theme.colors.primaryBg };
     return { color: theme.colors.warning, bg: theme.colors.warningBg };
   };
 
-  const { color: progressColor, bg: bgColor } = getProgressColor(displayProgress);
+  const { color: progressColor, bg: bgColor } =
+    getProgressColor(displayProgress);
 
   return (
     <View style={[styles.container, compact && styles.containerCompact]}>
@@ -117,8 +132,17 @@ export const MilestoneCard = memo(function MilestoneCard({ data, compact = false
       </View>
 
       {/* Mensagem de incentivo - sempre visível, versão curta no compact */}
-      <View style={[styles.incentiveContainer, compact && styles.incentiveContainerCompact]}>
-        <Ionicons name="rocket-outline" size={14} color={theme.colors.gray500} />
+      <View
+        style={[
+          styles.incentiveContainer,
+          compact && styles.incentiveContainerCompact,
+        ]}
+      >
+        <Ionicons
+          name="rocket-outline"
+          size={14}
+          color={theme.colors.gray500}
+        />
         <Text style={styles.incentiveText}>
           {data.remaining === 1
             ? 'Falta apenas 1!'
@@ -132,7 +156,11 @@ export const MilestoneCard = memo(function MilestoneCard({ data, compact = false
       {!compact && data.averagePerDay > 0 && (
         <View style={styles.statsRow}>
           <View style={styles.statItem}>
-            <Ionicons name="trending-up" size={14} color={theme.colors.gray500} />
+            <Ionicons
+              name="trending-up"
+              size={14}
+              color={theme.colors.gray500}
+            />
             <Text style={styles.statText}>~{data.averagePerDay}/dia</Text>
           </View>
           <View style={styles.statItem}>

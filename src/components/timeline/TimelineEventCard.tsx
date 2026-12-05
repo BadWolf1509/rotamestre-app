@@ -30,20 +30,25 @@ function TimelineEventCardComponent({
 }: TimelineEventCardProps) {
   const { theme } = useUnistyles();
 
-  const hasLongDescription = event.fullDescription &&
+  const hasLongDescription =
+    event.fullDescription &&
     event.fullDescription.length > DESCRIPTION_TRUNCATE_LENGTH;
   const showPhoto = event.hasPhoto;
 
   // Container animado para eventos críticos
   const EventContainer = event.isCritical && pulseAnim ? Animated.View : View;
-  const containerStyle = event.isCritical && pulseAnim
-    ? [styles.eventContainer, { transform: [{ scale: pulseAnim }] }]
-    : styles.eventContainer;
+  const containerStyle =
+    event.isCritical && pulseAnim
+      ? [styles.eventContainer, { transform: [{ scale: pulseAnim }] }]
+      : styles.eventContainer;
 
   // Duração entre eventos
   const renderDuration = () => {
     if (!nextEvent) return null;
-    const duration = calculateDurationBetween(nextEvent.timestamp, event.timestamp);
+    const duration = calculateDurationBetween(
+      nextEvent.timestamp,
+      event.timestamp,
+    );
     if (!duration) return null;
 
     return (
@@ -60,11 +65,13 @@ function TimelineEventCardComponent({
         {!isLastInGroup && <View style={styles.timelineLine} />}
 
         {/* Icon */}
-        <View style={[
-          styles.iconContainer,
-          { backgroundColor: event.color },
-          event.isCritical && styles.iconContainerCritical,
-        ]}>
+        <View
+          style={[
+            styles.iconContainer,
+            { backgroundColor: event.color },
+            event.isCritical && styles.iconContainerCritical,
+          ]}
+        >
           <Ionicons name={event.icon} size={20} color={theme.colors.white} />
         </View>
 
@@ -79,7 +86,9 @@ function TimelineEventCardComponent({
           activeOpacity={hasLongDescription ? 0.7 : 1}
           accessibilityRole="button"
           accessibilityLabel={`${event.title}. ${event.description}. ${formatRelativeTime(event.timestamp)}${event.isUnseen ? '. Novo evento' : ''}${event.isCritical ? '. Evento crítico' : ''}`}
-          accessibilityHint={hasLongDescription ? 'Toque para expandir detalhes' : undefined}
+          accessibilityHint={
+            hasLongDescription ? 'Toque para expandir detalhes' : undefined
+          }
         >
           <View style={styles.header}>
             <View style={styles.titleRow}>

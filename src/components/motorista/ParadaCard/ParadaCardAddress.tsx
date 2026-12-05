@@ -38,12 +38,16 @@ export const ParadaCardAddress = memo(function ParadaCardAddress({
 
   // Summary variant - compact display with completion time
   if (isSummary) {
-    const resumoConclusaoHora = (isConcluida || isPulada) ? formatCompletionTime(concluidaEm) : null;
+    const resumoConclusaoHora =
+      isConcluida || isPulada ? formatCompletionTime(concluidaEm) : null;
 
     return (
       <>
         <View style={styles.enderecoResumo}>
-          <Text style={[styles.paradaEndereco, styles.paradaEnderecoResumo]} numberOfLines={2}>
+          <Text
+            style={[styles.paradaEndereco, styles.paradaEnderecoResumo]}
+            numberOfLines={2}
+          >
             {endereco}
           </Text>
           {enderecoSecundario ? (
@@ -85,9 +89,5 @@ export const ParadaCardAddress = memo(function ParadaCardAddress({
   }
 
   // Default - full address display
-  return (
-    <Text style={styles.paradaEndereco}>
-      {endereco}
-    </Text>
-  );
+  return <Text style={styles.paradaEndereco}>{endereco}</Text>;
 });

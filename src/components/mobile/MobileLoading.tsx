@@ -33,18 +33,10 @@ export function MobileLoading({
   );
 
   if (fullScreen) {
-    return (
-      <View style={[styles.containerFullScreen, style]}>
-        {content}
-      </View>
-    );
+    return <View style={[styles.containerFullScreen, style]}>{content}</View>;
   }
 
-  return (
-    <View style={[styles.container, style]}>
-      {content}
-    </View>
-  );
+  return <View style={[styles.container, style]}>{content}</View>;
 }
 
 const styles = StyleSheet.create((theme: Theme) => ({

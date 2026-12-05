@@ -30,7 +30,10 @@ function DescriptionStepComponent({
       </Text>
 
       <TextInput
-        style={[styles.descriptionInput, isDesktop && styles.descriptionInputDesktop]}
+        style={[
+          styles.descriptionInput,
+          isDesktop && styles.descriptionInputDesktop,
+        ]}
         multiline
         numberOfLines={isDesktop ? 4 : 6}
         placeholder="Ex: Cheguei ao local mas o portão estava fechado e não havia ninguém para receber. Tentei ligar mas ninguém atendeu..."

@@ -49,7 +49,11 @@ export function DrawerMenuItems({
                 }
               }}
             >
-              <Text style={[styles.menuIcon, isDanger && styles.menuIconDanger]}>{item.icon}</Text>
+              <Text
+                style={[styles.menuIcon, isDanger && styles.menuIconDanger]}
+              >
+                {item.icon}
+              </Text>
               <Text
                 style={[
                   styles.menuLabel,

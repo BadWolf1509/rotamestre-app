@@ -36,7 +36,9 @@ function ReviewStepComponent({
   isDesktop,
 }: ReviewStepProps) {
   const { theme } = useUnistyles();
-  const category = INCIDENT_CATEGORIES.find((c) => c.value === selectedCategory);
+  const category = INCIDENT_CATEGORIES.find(
+    (c) => c.value === selectedCategory,
+  );
 
   return (
     <View style={styles.stepContent}>
@@ -86,7 +88,11 @@ function ReviewStepComponent({
           <Ionicons
             name={category?.icon || 'help-circle-outline'}
             size={20}
-            color={category ? getIncidentColor(theme, category.colorKey) : theme.colors.gray500}
+            color={
+              category
+                ? getIncidentColor(theme, category.colorKey)
+                : theme.colors.gray500
+            }
           />
           <Text style={styles.reviewValue}>{category?.label}</Text>
         </View>

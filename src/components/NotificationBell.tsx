@@ -1,10 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import {
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useNotificationModal } from '@/context/NotificationModalContext';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -14,7 +10,9 @@ interface NotificationBellProps {
   variant?: 'desktop' | 'mobile';
 }
 
-export function NotificationBell({ variant = 'desktop' }: NotificationBellProps) {
+export function NotificationBell({
+  variant = 'desktop',
+}: NotificationBellProps) {
   const { theme } = useUnistyles();
   const { naoLidas } = useNotifications();
   const { openModal } = useNotificationModal();
@@ -41,7 +39,9 @@ export function NotificationBell({ variant = 'desktop' }: NotificationBellProps)
       <Ionicons
         name={naoLidas > 0 ? 'notifications' : 'notifications-outline'}
         size={iconSize}
-        color={variant === 'desktop' ? theme.colors.gray700 : theme.colors.white}
+        color={
+          variant === 'desktop' ? theme.colors.gray700 : theme.colors.white
+        }
       />
       {naoLidas > 0 && (
         <View style={[styles.badge, { width: badgeSize, height: badgeSize }]}>

@@ -17,13 +17,21 @@ export interface InstructionsProps {
   isDesktop?: boolean;
 }
 
-export const Instructions = memo(function Instructions({ forceMode, isDesktop = false }: InstructionsProps) {
+export const Instructions = memo(function Instructions({
+  forceMode,
+  isDesktop = false,
+}: InstructionsProps) {
   const { theme } = useUnistyles();
-  const isWeb = forceMode === 'web' || (forceMode !== 'mobile' && Platform.OS === 'web');
+  const isWeb =
+    forceMode === 'web' || (forceMode !== 'mobile' && Platform.OS === 'web');
 
   return (
     <View style={[styles.container, isDesktop && styles.containerCompact]}>
-      <Ionicons name="swap-vertical" size={isDesktop ? 14 : 18} color={theme.colors.secondary} />
+      <Ionicons
+        name="swap-vertical"
+        size={isDesktop ? 14 : 18}
+        color={theme.colors.secondary}
+      />
       <Text style={[styles.text, isDesktop && styles.textCompact]}>
         {isWeb
           ? 'Use as setas para alterar a ordem'

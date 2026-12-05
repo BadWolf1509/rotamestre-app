@@ -80,7 +80,9 @@ export const ProgressBar = memo(function ProgressBar({
     if (remainingMinutes < 60) return `~${remainingMinutes} min restantes`;
     const hours = Math.floor(remainingMinutes / 60);
     const mins = remainingMinutes % 60;
-    return mins > 0 ? `~${hours}h ${mins}min restantes` : `~${hours}h restantes`;
+    return mins > 0
+      ? `~${hours}h ${mins}min restantes`
+      : `~${hours}h restantes`;
   };
 
   const timeRemaining = getTimeRemaining();
@@ -90,7 +92,11 @@ export const ProgressBar = memo(function ProgressBar({
       {/* Header com label e porcentagem */}
       <View style={styles.header}>
         <View style={styles.labelContainer}>
-          <Ionicons name="flag-outline" size={14} color={theme.colors.gray600} />
+          <Ionicons
+            name="flag-outline"
+            size={14}
+            color={theme.colors.gray600}
+          />
           <Text style={styles.label}>Progresso da Rota</Text>
         </View>
         <Text style={[styles.percentage, { color: theme.colors.primary }]}>
@@ -108,7 +114,10 @@ export const ProgressBar = memo(function ProgressBar({
                 inputRange: [0, 100],
                 outputRange: ['0%', '100%'],
               }),
-              backgroundColor: percentage === 100 ? theme.colors.success : theme.colors.primary,
+              backgroundColor:
+                percentage === 100
+                  ? theme.colors.success
+                  : theme.colors.primary,
             },
           ]}
         />
@@ -125,7 +134,12 @@ export const ProgressBar = memo(function ProgressBar({
             ]}
           >
             {milestone.isCurrent && (
-              <View style={[styles.currentIndicator, { backgroundColor: theme.colors.primary }]} />
+              <View
+                style={[
+                  styles.currentIndicator,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              />
             )}
           </View>
         ))}
@@ -134,33 +148,68 @@ export const ProgressBar = memo(function ProgressBar({
       {/* Estatísticas */}
       <View style={styles.stats}>
         <View style={styles.stat}>
-          <View style={[styles.statIcon, { backgroundColor: theme.colors.successBg }]}>
-            <Ionicons name="checkmark" size={14} color={theme.colors.successDark} />
+          <View
+            style={[
+              styles.statIcon,
+              { backgroundColor: theme.colors.successBg },
+            ]}
+          >
+            <Ionicons
+              name="checkmark"
+              size={14}
+              color={theme.colors.successDark}
+            />
           </View>
           <View>
-            <Text style={[styles.statNumber, { color: theme.colors.successDark }]}>{completed}</Text>
+            <Text
+              style={[styles.statNumber, { color: theme.colors.successDark }]}
+            >
+              {completed}
+            </Text>
             <Text style={styles.statLabel}>Concluídas</Text>
           </View>
         </View>
 
         {timeElapsed && (
           <View style={styles.stat}>
-            <View style={[styles.statIcon, { backgroundColor: theme.colors.primaryBg }]}>
+            <View
+              style={[
+                styles.statIcon,
+                { backgroundColor: theme.colors.primaryBg },
+              ]}
+            >
               <Ionicons name="time" size={14} color={theme.colors.primary} />
             </View>
             <View>
-              <Text style={[styles.statNumber, { color: theme.colors.primary }]}>{timeElapsed}</Text>
+              <Text
+                style={[styles.statNumber, { color: theme.colors.primary }]}
+              >
+                {timeElapsed}
+              </Text>
               <Text style={styles.statLabel}>Decorrido</Text>
             </View>
           </View>
         )}
 
         <View style={styles.stat}>
-          <View style={[styles.statIcon, { backgroundColor: theme.colors.warningBg }]}>
-            <Ionicons name="location" size={14} color={theme.colors.warningText} />
+          <View
+            style={[
+              styles.statIcon,
+              { backgroundColor: theme.colors.warningBg },
+            ]}
+          >
+            <Ionicons
+              name="location"
+              size={14}
+              color={theme.colors.warningText}
+            />
           </View>
           <View>
-            <Text style={[styles.statNumber, { color: theme.colors.warningText }]}>{total - completed}</Text>
+            <Text
+              style={[styles.statNumber, { color: theme.colors.warningText }]}
+            >
+              {total - completed}
+            </Text>
             <Text style={styles.statLabel}>Restantes</Text>
           </View>
         </View>
@@ -169,7 +218,11 @@ export const ProgressBar = memo(function ProgressBar({
       {/* Tempo restante estimado */}
       {timeRemaining && (
         <View style={styles.estimatedContainer}>
-          <Ionicons name="hourglass-outline" size={12} color={theme.colors.gray500} />
+          <Ionicons
+            name="hourglass-outline"
+            size={12}
+            color={theme.colors.gray500}
+          />
           <Text style={styles.estimatedText}>{timeRemaining}</Text>
         </View>
       )}

@@ -11,7 +11,9 @@ interface TimelineSkeletonProps {
   showFilters?: boolean;
 }
 
-function TimelineSkeletonComponent({ showFilters = true }: TimelineSkeletonProps) {
+function TimelineSkeletonComponent({
+  showFilters = true,
+}: TimelineSkeletonProps) {
   return (
     <View style={styles.container}>
       {/* Skeleton Filters */}

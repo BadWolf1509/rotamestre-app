@@ -26,13 +26,29 @@ export function DrawerContactModal({
   onClose,
 }: DrawerContactModalProps) {
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <TouchableOpacity style={styles.contactModalOverlay} activeOpacity={1} onPress={onClose}>
+    <Modal
+      visible={visible}
+      animationType="fade"
+      transparent
+      onRequestClose={onClose}
+    >
+      <TouchableOpacity
+        style={styles.contactModalOverlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
         <View style={styles.contactModalContainer}>
-          <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={(e) => e.stopPropagation()}
+          >
             <View style={styles.contactModalContent}>
-              <Text style={styles.contactModalTitle}>📞 Contatar {gestorData?.nome}</Text>
-              <Text style={styles.contactModalSubtitle}>Qual o motivo do contato?</Text>
+              <Text style={styles.contactModalTitle}>
+                📞 Contatar {gestorData?.nome}
+              </Text>
+              <Text style={styles.contactModalSubtitle}>
+                Qual o motivo do contato?
+              </Text>
 
               <View style={styles.contactModalOptions}>
                 {CONTACT_REASONS.map((reason) => (
@@ -42,7 +58,9 @@ export function DrawerContactModal({
                     onPress={() => onSelectReason(reason)}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.contactModalOptionText}>{reason.label}</Text>
+                    <Text style={styles.contactModalOptionText}>
+                      {reason.label}
+                    </Text>
                   </TouchableOpacity>
                 ))}
               </View>

@@ -21,19 +21,25 @@ export function BaseInfoContent({ pontosBase }: BaseInfoContentProps) {
 
   const baseInicio = useMemo(() => {
     if (pontosBase.length === 0) return null;
-    return pontosBase.reduce((prev, curr) => (curr.ordem < prev.ordem ? curr : prev));
+    return pontosBase.reduce((prev, curr) =>
+      curr.ordem < prev.ordem ? curr : prev,
+    );
   }, [pontosBase]);
 
   const baseFim = useMemo(() => {
     if (pontosBase.length === 0) return null;
-    return pontosBase.reduce((prev, curr) => (curr.ordem > prev.ordem ? curr : prev));
+    return pontosBase.reduce((prev, curr) =>
+      curr.ordem > prev.ordem ? curr : prev,
+    );
   }, [pontosBase]);
 
   const hasBaseInfo = Boolean(baseInicio || baseFim);
 
   if (!hasBaseInfo) {
     return (
-      <Text style={styles.baseInfoEmpty}>Nenhum endereco da unidade foi cadastrado.</Text>
+      <Text style={styles.baseInfoEmpty}>
+        Nenhum endereco da unidade foi cadastrado.
+      </Text>
     );
   }
 
@@ -66,7 +72,10 @@ export function BaseInfoContent({ pontosBase }: BaseInfoContentProps) {
       {entries.map((entry, index) => (
         <View key={`${entry.label}-${index}`} style={styles.baseInfoItemRow}>
           <View
-            style={[styles.baseInfoIcon, { backgroundColor: `${entry.color}22` }]}
+            style={[
+              styles.baseInfoIcon,
+              { backgroundColor: `${entry.color}22` },
+            ]}
           >
             <Ionicons name={entry.icon} size={18} color={entry.color} />
           </View>
@@ -85,7 +94,7 @@ export function useHasBaseInfo(pontosBase: Parada[]): boolean {
   return useMemo(() => {
     if (pontosBase.length === 0) return false;
     const baseInicio = pontosBase.reduce((prev, curr) =>
-      curr.ordem < prev.ordem ? curr : prev
+      curr.ordem < prev.ordem ? curr : prev,
     );
     return Boolean(baseInicio);
   }, [pontosBase]);

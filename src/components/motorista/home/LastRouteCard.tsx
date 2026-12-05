@@ -48,13 +48,16 @@ function formatTime(isoString: string): string {
  * LastRouteCard - Card memoizado de resumo da última rota
  * Memoizado para evitar re-renders desnecessários
  */
-export const LastRouteCard = memo(function LastRouteCard({ data }: LastRouteCardProps) {
+export const LastRouteCard = memo(function LastRouteCard({
+  data,
+}: LastRouteCardProps) {
   const { theme } = useUnistyles();
 
   const horario = formatTime(data.concluida_em);
-  const taxaSucesso = data.total_paradas > 0
-    ? Math.round((data.paradas_concluidas / data.total_paradas) * 100)
-    : 0;
+  const taxaSucesso =
+    data.total_paradas > 0
+      ? Math.round((data.paradas_concluidas / data.total_paradas) * 100)
+      : 0;
 
   return (
     <View style={styles.container}>
@@ -75,11 +78,7 @@ export const LastRouteCard = memo(function LastRouteCard({ data }: LastRouteCard
       <View style={styles.statsRow}>
         {/* Paradas */}
         <View style={styles.stat}>
-          <Ionicons
-            name="location"
-            size={14}
-            color={theme.colors.gray500}
-          />
+          <Ionicons name="location" size={14} color={theme.colors.gray500} />
           <Text style={styles.statValue}>
             {data.paradas_concluidas}/{data.total_paradas}
           </Text>
@@ -115,12 +114,21 @@ export const LastRouteCard = memo(function LastRouteCard({ data }: LastRouteCard
           <Ionicons
             name="trending-up"
             size={14}
-            color={taxaSucesso >= 80 ? theme.colors.success : theme.colors.warning}
+            color={
+              taxaSucesso >= 80 ? theme.colors.success : theme.colors.warning
+            }
           />
-          <Text style={[
-            styles.statValue,
-            { color: taxaSucesso >= 80 ? theme.colors.success : theme.colors.warning }
-          ]}>
+          <Text
+            style={[
+              styles.statValue,
+              {
+                color:
+                  taxaSucesso >= 80
+                    ? theme.colors.success
+                    : theme.colors.warning,
+              },
+            ]}
+          >
             {taxaSucesso}%
           </Text>
           <Text style={styles.statLabel}>sucesso</Text>
