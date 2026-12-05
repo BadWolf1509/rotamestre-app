@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import React, { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,

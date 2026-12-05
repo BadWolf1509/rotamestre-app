@@ -2,7 +2,7 @@
  * LoadingOverlay - Overlay de carregamento durante salvamento
  */
 
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text, ActivityIndicator, Platform } from 'react-native';
 
 import { withOpacity } from '@/utils/color';

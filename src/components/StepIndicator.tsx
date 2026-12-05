@@ -22,7 +22,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text } from 'react-native';
 
 import { useResponsive } from '@/hooks/useResponsive';

@@ -15,7 +15,7 @@
  * parecia uma rota de 4. Antes da primeira medida, vale `maximo`.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { STOP_STATUS_CONFIG } from '@/constants/statusConfig';

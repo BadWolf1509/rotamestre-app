@@ -7,8 +7,6 @@
  * Nota: A versão web está em MapaAdapter.web.tsx
  */
 
-import React from 'react';
-
 import type { MapaAdapterProps } from '@/types/parada-map';
 
 import { MapaMobile } from './MapaMobile';

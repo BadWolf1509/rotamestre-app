@@ -3,7 +3,6 @@
  * Footer section with profile link, logout, and version info
  */
 
-import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 
 import { getVersionString } from '@/lib/appVersion';

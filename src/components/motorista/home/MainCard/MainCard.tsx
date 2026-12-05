@@ -3,7 +3,6 @@
  * Composes state-specific subcomponents based on current route status
  */
 
-import React from 'react';
 import { Animated } from 'react-native';
 
 import { useMainCardData } from '@/hooks/main-card-data';

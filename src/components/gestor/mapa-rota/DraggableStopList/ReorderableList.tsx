@@ -6,7 +6,7 @@
  * - Mobile: DraggableFlatList com drag-and-drop
  */
 
-import React, { memo, useCallback, useRef } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { View, Text, ScrollView, Platform, Animated } from 'react-native';
 import DraggableFlatList, {
   ScaleDecorator,

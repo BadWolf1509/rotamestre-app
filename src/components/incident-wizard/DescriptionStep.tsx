@@ -2,7 +2,7 @@
  * DescriptionStep - Step 3: Description input for incident report
  */
 
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text, TextInput } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';

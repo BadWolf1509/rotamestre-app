@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 
 import { withOpacity } from '@/utils/color';

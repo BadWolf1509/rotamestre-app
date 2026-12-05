@@ -7,7 +7,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 
 import { CORES_SOBRE_O_MAPA } from '@/components/map/coresSobreOMapa';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, ActivityIndicator, ViewStyle } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';

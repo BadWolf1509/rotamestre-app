@@ -4,7 +4,7 @@
  */
 
 import { useRouter } from 'expo-router';
-import React, { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 
 import { useResponsive } from '@/hooks/useResponsive';

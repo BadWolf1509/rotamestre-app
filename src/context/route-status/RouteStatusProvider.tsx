@@ -7,7 +7,7 @@
  * as ações vêm com identidade estável.
  */
 
-import React, {
+import {
   createContext,
   useCallback,
   useContext,

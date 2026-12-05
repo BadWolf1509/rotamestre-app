@@ -1,5 +1,5 @@
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import React, { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
 
 import { CORES_SOBRE_O_MAPA } from '@/components/map/coresSobreOMapa';

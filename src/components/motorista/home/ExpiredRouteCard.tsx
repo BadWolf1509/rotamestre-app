@@ -7,7 +7,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 
 import { formatDateRelative, formatTimeBR } from '@/lib/dateUtils';

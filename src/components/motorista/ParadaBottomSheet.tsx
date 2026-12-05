@@ -8,7 +8,6 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
 import { View, Text, TouchableOpacity, Linking } from 'react-native';
 
 import { DesktopModal } from '@/components/desktop/DesktopModal';

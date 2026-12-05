@@ -6,7 +6,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, Text, Pressable, Modal, ScrollView } from 'react-native';
 
 import { SeletorPeriodo } from '@/components/periodo';

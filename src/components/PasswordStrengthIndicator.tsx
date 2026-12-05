@@ -1,4 +1,3 @@
-import React from 'react';
 import { View, Text, DimensionValue } from 'react-native';
 
 import { validatePasswordStrength } from '@/utils/passwordValidation';

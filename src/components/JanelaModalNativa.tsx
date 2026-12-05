@@ -10,7 +10,6 @@
  * conteúdo arrastável usa esta casca em vez de repeti-la.
  */
 
-import React from 'react';
 import { Modal as RNModal, type ModalProps } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 

@@ -4,7 +4,6 @@
  * motorista, por exemplo). Nunca modal; a recusa se dispensa. A fila mora em
  * `src/lib/motorista/filaIncidentes.ts`.
  */
-import React from 'react';
 
 import { Alert as AlertInline } from '@/components/Alert';
 import { useFilaIncidentes } from '@/hooks/motorista/useFilaIncidentes';

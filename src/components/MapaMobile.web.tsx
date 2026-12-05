@@ -5,7 +5,6 @@
  * O arquivo MapaMobile.tsx (sem .web) é usado apenas em plataformas nativas.
  */
 
-import React from 'react';
 import { View, Text } from 'react-native';
 
 import type { MapaAdapterProps } from '@/types/parada-map';

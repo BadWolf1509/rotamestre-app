@@ -3,7 +3,7 @@
  * Orchestrator component that composes subcomponents
  */
 
-import React, { memo, useCallback, useState, useRef, useEffect } from 'react';
+import { memo, useCallback, useState, useRef, useEffect } from 'react';
 import { View, Text, Animated } from 'react-native';
 
 import { SwipeableRow } from '@/components/SwipeableRow';

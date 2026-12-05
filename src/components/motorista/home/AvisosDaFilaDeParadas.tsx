@@ -6,7 +6,6 @@
  * encerrada. Nunca modal; o descarte se dispensa. A fila mora em
  * `src/lib/motorista/filaAcoesParada.ts`.
  */
-import React from 'react';
 
 import { Alert as AlertInline } from '@/components/Alert';
 import { useRouteStatus } from '@/context/RouteStatusContext';

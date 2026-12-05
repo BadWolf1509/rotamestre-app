@@ -3,7 +3,6 @@
  * Modal for selecting contact reason (Web only)
  */
 
-import React from 'react';
 import { View, Text, TouchableOpacity, Modal } from 'react-native';
 
 import { StyleSheet, type Theme } from '@/utils/styles';

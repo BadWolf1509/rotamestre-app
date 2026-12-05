@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { View, Text, Animated } from 'react-native';
 
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';

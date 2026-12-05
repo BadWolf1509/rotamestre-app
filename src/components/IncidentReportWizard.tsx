@@ -18,7 +18,7 @@
  */
 
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState, useCallback, useEffect, useRef, memo } from 'react';
+import { useState, useCallback, useEffect, useRef, memo } from 'react';
 import { Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 
 import {

@@ -5,8 +5,6 @@
  * Metro automaticamente resolve este arquivo para builds web.
  */
 
-import React from 'react';
-
 import type { MapaAdapterProps } from '@/types/parada-map';
 
 import MapaWebMapLibre from './MapaWebMapLibre';

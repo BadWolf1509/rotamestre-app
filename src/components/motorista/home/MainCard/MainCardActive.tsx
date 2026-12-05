@@ -18,7 +18,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
 
 import { SwipeableRow } from '@/components/SwipeableRow';

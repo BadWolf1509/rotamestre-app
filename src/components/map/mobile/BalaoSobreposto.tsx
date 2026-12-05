@@ -13,7 +13,7 @@
  * pelas laterais. Pino fora da área visível: sem balão.
  */
 
-import React, { useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { mapMobileStyles as styles } from '@/components/map/mobile/styles';

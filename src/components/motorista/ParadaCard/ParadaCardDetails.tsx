@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useState, useCallback } from 'react';
+import { memo, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Linking } from 'react-native';
 
 import { useUnistyles } from '@/utils/styles';

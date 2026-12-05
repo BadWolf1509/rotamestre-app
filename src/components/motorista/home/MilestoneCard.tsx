@@ -4,7 +4,7 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Animated, Text, View } from 'react-native';
 
 import { MilestoneData } from '@/hooks/useMilestones';

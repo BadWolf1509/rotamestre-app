@@ -2,7 +2,7 @@
  * TimelineSkeleton - Loading skeleton for timeline
  */
 
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { View } from 'react-native';
 
 import { StyleSheet, type Theme } from '@/utils/styles';

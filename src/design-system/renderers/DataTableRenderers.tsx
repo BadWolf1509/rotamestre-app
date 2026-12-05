@@ -18,8 +18,6 @@
  * ```
  */
 
-import React from 'react';
-
 import { StatusBadge } from '@/components/StatusBadge';
 import { propsDoStatusBadge } from '@/constants/statusConfig';
 import { useUnistyles } from '@/utils/styles';
