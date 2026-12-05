@@ -132,25 +132,30 @@ export function NavigationMode({
   // parada derrubava o serviço em primeiro plano no meio da rota.
   const preferenciasCarregadasRef = useRef(false);
   useEffect(() => {
+    // O `finally` tira a tela do carregamento mesmo se algo rejeitar: sem ele,
+    // a tela ficava em "Preparando navegação..." para sempre, sem mapa nem
+    // botões. Hoje `startTracking` e `loadPreferences` tratam o próprio erro
+    // (devolvem false / ficam no padrão), mas o contrato do hook é `Promise`.
+    // Sem rastreamento o mapa ainda serve: a posição na tela vem do
+    // `useLocationWatcher`, que não depende do serviço.
     const iniciar = async () => {
-      await startNavigation();
-      if (preferenciasCarregadasRef.current) return;
-      preferenciasCarregadasRef.current = true;
-      await loadPreferences();
-      setIsInitializing(false);
+      try {
+        await startNavigation();
+        if (preferenciasCarregadasRef.current) return;
+        preferenciasCarregadasRef.current = true;
+        await loadPreferences();
+      } finally {
+        setIsInitializing(false);
+      }
     };
-    // Se `startNavigation` ou `loadPreferences` rejeitar, o `setIsInitializing(false)`
-    // acima nunca roda e a tela de navegação fica presa em "inicializando",
-    // sem nada no console. O `.catch` não desfaz o travamento — só deixa rastro
-    // de que ele aconteceu.
     iniciar().catch((erro) => {
       logger.warn('[NavigationMode] Falha ao iniciar a navegação', erro);
     });
   }, [startNavigation, loadPreferences, setIsInitializing]);
 
-  // Parar o serviço só ao sair da navegação. Cleanup não pode aguardar, mas a
-  // falha importa: `stopTracking` que rejeita deixa o serviço em primeiro plano
-  // rodando depois de sair da tela — GPS e bateria ligados sem navegação.
+  // Parar o serviço só ao sair da navegação. Cleanup não pode aguardar.
+  // `stopTracking` hoje não rejeita: a falha vira `logger.error` e `false`
+  // dentro do serviço. O `.catch` cobre o contrato `Promise` do hook.
   useEffect(
     () => () => {
       stopNavigation().catch((erro) => {
