@@ -12,6 +12,7 @@ import { SKIP_REASON_LABELS } from '@/constants/skipReasons';
 import { rotuloDoStatus } from '@/constants/statusConfig';
 import { useSignedUrl } from '@/hooks/storage/useSignedUrl';
 import { podeAlterarParada } from '@/lib/gestor/paradaEditavel';
+import { logger } from '@/lib/logger';
 import { rotuloTipoParada } from '@/lib/motorista/rotuloTipoParada';
 import { telefoneInternacional } from '@/lib/phone';
 import { useUnistyles } from '@/utils/styles';
@@ -50,7 +51,11 @@ export const ParadaCard = React.memo<ParadaCardProps>(
     const handlePhonePress = useCallback(() => {
       if (parada.telefone) {
         const phoneNumber = parada.telefone.replace(/\D/g, '');
-        Linking.openURL(`tel:${phoneNumber}`);
+        // `openURL` rejeita quando não há app para o esquema. Sem tratamento, o
+        // toque não faz nada e não deixa rastro de por quê.
+        Linking.openURL(`tel:${phoneNumber}`).catch((erro) => {
+          logger.warn('[ParadaCard] Falha ao abrir o discador', erro);
+        });
       }
     }, [parada.telefone]);
 
@@ -59,7 +64,9 @@ export const ParadaCard = React.memo<ParadaCardProps>(
       // DDD 55 (RS) não é confundido com o código do país.
       const formattedPhone = telefoneInternacional(parada.telefone);
       if (formattedPhone) {
-        Linking.openURL(`https://wa.me/${formattedPhone}`);
+        Linking.openURL(`https://wa.me/${formattedPhone}`).catch((erro) => {
+          logger.warn('[ParadaCard] Falha ao abrir o WhatsApp', erro);
+        });
       }
     }, [parada.telefone]);
 

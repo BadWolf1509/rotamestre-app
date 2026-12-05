@@ -50,7 +50,7 @@ export function NotificationList({ onClose }: NotificationListProps) {
   const handleNotificationPress = (notificacao: NotificacaoComDetalhes) => {
     // Marcar como lida
     if (!notificacao.lida) {
-      marcarComoLida(notificacao.id);
+      void marcarComoLida(notificacao.id);
     }
 
     // Navegar para a tela relevante — mesmo destino do toque no push
@@ -73,7 +73,7 @@ export function NotificationList({ onClose }: NotificationListProps) {
   };
 
   const handleMarcarTodasLidas = () => {
-    marcarTodasComoLidas();
+    void marcarTodasComoLidas();
   };
 
   const getNotificationIcon = (tipo: string): IconName => {

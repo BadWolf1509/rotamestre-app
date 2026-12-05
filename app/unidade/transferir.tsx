@@ -102,7 +102,7 @@ export default function TransferirGestaoScreen() {
   }, [showToast, isGestorPrincipal, unidadeAtiva]);
 
   useEffect(() => {
-    loadGestoresElegiveis();
+    void loadGestoresElegiveis();
   }, [loadGestoresElegiveis]);
 
   function handleSelectGestor(gestorId: string) {

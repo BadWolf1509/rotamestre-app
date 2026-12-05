@@ -163,7 +163,7 @@ function MotoristaInicioContent() {
 
   // Check if swipe onboarding should be shown
   useEffect(() => {
-    hasSeenSwipeOnboarding().then((seen) => {
+    void hasSeenSwipeOnboarding().then((seen) => {
       if (!seen) setShowSwipeOnboarding(true);
     });
   }, []);
@@ -183,7 +183,7 @@ function MotoristaInicioContent() {
   useEffect(() => {
     let cancelado = false;
 
-    (async () => {
+    void (async () => {
       try {
         const resultado = await pedirPermissao(
           () => Location.requestForegroundPermissionsAsync(),
@@ -252,7 +252,7 @@ function MotoristaInicioContent() {
         await handleStartRoute();
         break;
       case 'navegar':
-        handleNavigateToStop();
+        await handleNavigateToStop();
         break;
       case 'finalizar-rota':
         await handleCompleteRoute();
@@ -325,7 +325,7 @@ function MotoristaInicioContent() {
     if (prefs.navegarCom === 'mapa') {
       modals.setNavigationMode(true);
     } else {
-      abrirNavegacao({
+      void abrirNavegacao({
         latitude: currentStop.latitude,
         longitude: currentStop.longitude,
         endereco: currentStop.endereco,

@@ -122,7 +122,7 @@ export default function EquipeScreen() {
   }, [showToast, unidadeAtiva]);
 
   useEffect(() => {
-    loadMembros();
+    void loadMembros();
   }, [loadMembros]);
 
   useEffect(() => {

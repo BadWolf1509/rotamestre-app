@@ -178,7 +178,7 @@ export function RouteStatusProvider({ children }: { children: ReactNode }) {
 
   // Initial load
   useEffect(() => {
-    loadActiveRoute();
+    void loadActiveRoute();
   }, [loadActiveRoute]);
 
   const contextValue = useMemo<RouteStatusContextData>(

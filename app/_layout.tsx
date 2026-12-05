@@ -53,7 +53,7 @@ const ESTILO_RAIZ_DE_GESTOS = { flex: 1 } as const;
 configureLogBox();
 
 // Prevenir auto-hide do splash screen enquanto fontes carregam
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
 /**
  * Wrapper condicional que renderiza Sidebar apenas para gestor em desktop
@@ -200,15 +200,20 @@ export default function RootLayout() {
   // Esconder splash screen quando fontes carregarem
   useEffect(() => {
     if (fontsLoaded || fontError || fontTimeout) {
-      SplashScreen.hideAsync();
+      void SplashScreen.hideAsync();
     }
   }, [fontsLoaded, fontError, fontTimeout]);
 
   // Inicializar notificações e sync offline (apenas mobile)
   useEffect(() => {
     if (Platform.OS !== 'web') {
-      // Inicializar sistema de notificações locais
-      initializeNotifications();
+      // Inicializar sistema de notificações locais.
+      // `initializeNotifications` não trata o próprio erro (`src/lib/notifications.ts`):
+      // ela aguarda os canais do Android e a permissão. Falhar aqui em silêncio
+      // significa motorista sem push — ou seja, sem aviso de rota nova.
+      initializeNotifications().catch((erro) => {
+        logger.warn('[_layout] Falha ao inicializar as notificações', erro);
+      });
 
       // Configurar sync automático quando conexão mudar
       const unsubscribeOffline = setupOfflineSync();
@@ -225,7 +230,7 @@ export default function RootLayout() {
 
   // Migrar preferências de navegação para o sistema unificado
   useEffect(() => {
-    migrateNavigationPreferences();
+    void migrateNavigationPreferences();
   }, []);
 
   // Meta tags são injetadas pelo build script (tools/scripts/inject-meta-tags.js)
@@ -272,7 +277,11 @@ export default function RootLayout() {
       }
     };
 
-    applyPreference();
+    // Sem try/catch dentro: `getThemePreferences` é aguardado e pode rejeitar,
+    // e aí o tema salvo nunca é aplicado — a pessoa abre o app no tema errado.
+    applyPreference().catch((erro) => {
+      logger.warn('[_layout] Falha ao aplicar as preferências de tema', erro);
+    });
   }, []);
 
   // NOTE: Per Expo Router best practices, we do NOT return null while fonts load.

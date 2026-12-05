@@ -141,7 +141,7 @@ export function ChangeDriverModal({
   // modal fechado: a confirmação anterior não pode reabrir carregando.
   useEffect(() => {
     if (visible) {
-      loadMotoristas();
+      void loadMotoristas();
       setSelectedMotoristaId(null);
       setIsLoading(false);
     }

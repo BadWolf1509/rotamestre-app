@@ -377,7 +377,7 @@ export function MiniMap({
       }
     };
 
-    initializeMap();
+    void initializeMap();
 
     return () => {
       cancelled = true;

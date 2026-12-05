@@ -142,7 +142,7 @@ const MobileList = memo(function MobileList({
 
   const handleDragEnd = useCallback(
     ({ data }: { data: Parada[] }) => {
-      onDragEnd(data);
+      void onDragEnd(data);
     },
     [onDragEnd],
   );

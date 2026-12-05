@@ -41,7 +41,7 @@ export function useMarkerGestures({
   const handleMarkerPress = useCallback(
     (paradaId: string) => {
       if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       }
       setSelectedCheckpointId(null);
       onMarkerPress?.(paradaId);
@@ -52,7 +52,7 @@ export function useMarkerGestures({
   const handleMarkerLongPress = useCallback(
     (paradaId: string) => {
       if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       }
       onMarkerLongPress?.(paradaId);
     },

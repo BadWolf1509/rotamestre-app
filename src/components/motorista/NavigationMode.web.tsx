@@ -166,7 +166,7 @@ export function NavigationMode({
       }
     };
 
-    initializeMap();
+    void initializeMap();
 
     // Copy refs to local variables for cleanup
     const markers = markersRef.current;
@@ -426,7 +426,12 @@ export function NavigationMode({
       }
       if (chegadaAvisadaParaRef.current === currentStop.id) return;
       chegadaAvisadaParaRef.current = currentStop.id;
-      handleArrival();
+      // `handleArrival` aguarda o diálogo de chegada e só então chama
+      // `onComplete`. Se rejeitar, a parada não é concluída e a chegada já foi
+      // marcada como avisada em `chegadaAvisadaParaRef` — o aviso não volta.
+      handleArrival().catch((erro) => {
+        logger.warn('[NavigationMode.web] Falha ao avisar a chegada', erro);
+      });
     },
     [currentStop.id, handleArrival, proximityRadius],
   );
@@ -472,7 +477,11 @@ export function NavigationMode({
           error,
         );
       }
-    })();
+      // O try/catch acima cobre só a posição inicial. O `pedirPermissao` e o
+      // `oferecerSaidaParaConfiguracoes`, antes dele, ficam de fora.
+    })().catch((erro) => {
+      logger.warn('[NavigationMode.web] Falha ao checar a localização', erro);
+    });
 
     return () => {
       cancelado = true;
@@ -497,7 +506,7 @@ export function NavigationMode({
   });
 
   useEffect(() => {
-    loadPreferences();
+    void loadPreferences();
   }, [loadPreferences]);
 
   useEffect(() => {
@@ -530,7 +539,7 @@ export function NavigationMode({
   }, []);
 
   const openExternalNavigation = () => {
-    abrirNavegacao({
+    void abrirNavegacao({
       latitude: currentStop.latitude,
       longitude: currentStop.longitude,
       endereco: currentStop.endereco,

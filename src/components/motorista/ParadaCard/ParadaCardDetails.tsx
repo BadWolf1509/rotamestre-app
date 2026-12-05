@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, Linking } from 'react-native';
 
+import { logger } from '@/lib/logger';
 import { useUnistyles } from '@/utils/styles';
 
 import { styles } from './ParadaCard.styles';
@@ -33,7 +34,11 @@ export const ParadaCardDetails = memo(function ParadaCardDetails({
   const handleLigar = useCallback(() => {
     if (telefone) {
       const numeroLimpo = telefone.replace(/\D/g, '');
-      Linking.openURL(`tel:${numeroLimpo}`);
+      // `openURL` rejeita quando não há discador. Sem tratamento, o motorista
+      // toca em "Ligar" e nada acontece, sem rastro.
+      Linking.openURL(`tel:${numeroLimpo}`).catch((erro) => {
+        logger.warn('[ParadaCardDetails] Falha ao abrir o discador', erro);
+      });
     }
   }, [telefone]);
 

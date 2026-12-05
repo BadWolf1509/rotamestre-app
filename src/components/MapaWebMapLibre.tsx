@@ -465,7 +465,7 @@ export default function MapaWebMapLibre({
       }
     };
 
-    initializeMap();
+    void initializeMap();
 
     return () => {
       cancelled = true;
@@ -588,7 +588,7 @@ export default function MapaWebMapLibre({
     ];
 
     if (map.getSource(sourceId)) {
-      (map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(data);
+      void (map.getSource(sourceId) as maplibregl.GeoJSONSource).setData(data);
     } else {
       map.addSource(sourceId, {
         type: 'geojson',

@@ -223,8 +223,8 @@ export default function UnidadeScreen() {
   }, [unidadeAtiva]);
 
   useEffect(() => {
-    loadUnidade();
-    loadMembrosCount();
+    void loadUnidade();
+    void loadMembrosCount();
   }, [loadMembrosCount, loadUnidade]);
 
   // Só chega aqui com os campos válidos pelo `unidadeSchema` (nome, telefone,

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Slider from '@/components/Slider';
 import { useAlert } from '@/hooks/useAlert';
+import { logger } from '@/lib/logger';
 import {
   PREFERENCIAS_PADRAO,
   type ModoNavegar,
@@ -96,7 +97,14 @@ export function NavigationSettings({
     useState<NavigationSettingsState>(PREFERENCIAS_PADRAO);
 
   useEffect(() => {
-    loadSettings();
+    // Sem tratamento, uma falha de leitura deixa a tela mostrando
+    // `PREFERENCIAS_PADRAO` como se fossem as preferências salvas da pessoa.
+    loadSettings().catch((erro) => {
+      logger.warn(
+        '[NavigationSettings] Falha ao carregar as preferências',
+        erro,
+      );
+    });
   }, []);
 
   const loadSettings = async () => {

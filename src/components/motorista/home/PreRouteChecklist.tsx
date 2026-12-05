@@ -186,7 +186,7 @@ export function PreRouteChecklist({ onStatusChange }: PreRouteChecklistProps) {
   // Check inicial e re-check a cada 5 segundos (só na montagem: as checagens
   // são estáveis e o callback vem da ref)
   useEffect(() => {
-    checkAllStatus();
+    void checkAllStatus();
 
     const interval = setInterval(checkAllStatus, 5000);
     return () => clearInterval(interval);
@@ -194,9 +194,21 @@ export function PreRouteChecklist({ onStatusChange }: PreRouteChecklistProps) {
 
   const openSettings = useCallback(() => {
     if (Platform.OS === 'ios') {
-      Linking.openURL('app-settings:');
+      // Falhar aqui deixa o motorista preso: o checklist pede uma permissão e o
+      // botão que levaria às Configurações não faz nada.
+      Linking.openURL('app-settings:').catch((erro) => {
+        logger.warn(
+          '[PreRouteChecklist] Falha ao abrir as Configurações',
+          erro,
+        );
+      });
     } else if (Platform.OS === 'android') {
-      Linking.openSettings();
+      Linking.openSettings().catch((erro) => {
+        logger.warn(
+          '[PreRouteChecklist] Falha ao abrir as Configurações',
+          erro,
+        );
+      });
     }
     // Web: não há settings para abrir
   }, []);
@@ -209,7 +221,7 @@ export function PreRouteChecklist({ onStatusChange }: PreRouteChecklistProps) {
       );
       if (concedida) {
         // Re-check após permissão concedida
-        checkAllStatus();
+        void checkAllStatus();
       } else {
         // Se negou, abrir settings
         openSettings();

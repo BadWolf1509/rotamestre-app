@@ -712,7 +712,7 @@ export function useDashboardData(
 
   // Carregar dados quando unidadeId ou filters mudam
   useEffect(() => {
-    fetchDashboardData(false);
+    void fetchDashboardData(false);
   }, [fetchDashboardData]);
 
   // ============================================================================

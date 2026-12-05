@@ -194,7 +194,7 @@ export default function SOSScreen() {
         setLoadingLocation(false);
       }
     }
-    getLocation();
+    void getLocation();
   }, []);
 
   // O one-shot acima falha com GPS frio — e GPS frio é justamente o estado de
@@ -273,7 +273,7 @@ export default function SOSScreen() {
   }, []);
 
   useEffect(() => {
-    carregarGestor();
+    void carregarGestor();
   }, [carregarGestor]);
 
   async function handleEmergencyCall(contactId: string, number: string | null) {
@@ -524,7 +524,9 @@ export default function SOSScreen() {
               style={styles.locationCard}
               onPress={() => {
                 const url = `https://www.google.com/maps?q=${location.latitude},${location.longitude}`;
-                Linking.openURL(url);
+                Linking.openURL(url).catch((erro) => {
+                  logger.warn('[SOS] Falha ao abrir o mapa', erro);
+                });
               }}
             >
               <Text style={styles.locationIcon}>📍</Text>

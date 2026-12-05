@@ -285,7 +285,7 @@ export function useMapaRotaData({
 
     return () => {
       if (temporizador) clearTimeout(temporizador);
-      supabase.removeChannel(canal);
+      void supabase.removeChannel(canal);
     };
   }, [id]);
 

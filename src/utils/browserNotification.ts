@@ -41,8 +41,10 @@ export async function requestBrowserNotificationPermission(): Promise<boolean> {
 /**
  * Get current notification permission status
  */
+// O `eslint-disable-next-line no-undef` que ficava aqui virou inútil: com a
+// cobertura type-aware, o `no-undef` não reporta mais `NotificationPermission`
+// (o TypeScript resolve o tipo do lib.dom), e diretiva inútil falha o lint.
 export function getBrowserNotificationPermission():
-  // eslint-disable-next-line no-undef
   NotificationPermission | 'unsupported' {
   if (!isBrowserNotificationSupported()) {
     return 'unsupported';

@@ -342,10 +342,26 @@ module.exports = [
     },
   },
   {
-    // Promessa solta (type-aware): só em lib, hooks e services. O type-aware custa tempo de
-    // lint, então não vale para o repositório todo; testes ficam de fora (o tsconfig os exclui).
-    files: ['src/lib/**/*.{ts,tsx}', 'src/hooks/**/*.{ts,tsx}', 'src/services/**/*.{ts,tsx}'],
-    ignores: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx'],
+    // Promessa solta (type-aware): `app/` e `src/` inteiros. Até 05/12/2026 valia só em
+    // `src/lib`, `src/hooks` e `src/services`, com a justificativa de que o type-aware custava
+    // tempo de lint — medido, não custa: o programa TypeScript já é construído por causa dessas
+    // três pastas (só `src/hooks` tem ~190 arquivos), e esse é o custo caro. Estender a cobertura
+    // reaproveita o programa pronto e poupa o parser de alternar entre dois modos; o `npm run
+    // lint` saiu de 42-47 s para 34-39 s, os dois aquecidos.
+    //
+    // O efeito colateral de ligar `project` aqui é que TODAS as regras ganham tipos nestes
+    // arquivos — era por isso que 125 imports mortos de React passavam batido fora das três
+    // pastas (#800).
+    //
+    // Fora da cobertura: `__tests__` e `__mocks__`, que o tsconfig exclui — sem isso o parser
+    // falha com "that TSConfig does not include this file".
+    files: ['app/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/__tests__/**',
+      '**/__mocks__/**',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+    ],
     languageOptions: {
       parser: typescriptParser,
       parserOptions: {
