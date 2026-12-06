@@ -115,8 +115,9 @@ describe('abrirConfiguracoesDoApp', () => {
     (Linking.openSettings as jest.Mock).mockRejectedValueOnce(falha);
     const aviso = jest.spyOn(logger, 'warn').mockImplementation(() => {});
     abrirConfiguracoesDoApp();
-    await Promise.resolve();
-    await Promise.resolve();
+    // Uma volta do laço de eventos esvazia TODAS as microtarefas: contar
+    // `await Promise.resolve()` quebrava se a cadeia ganhasse um passo.
+    await new Promise((resolver) => setTimeout(resolver, 0));
     expect(aviso).toHaveBeenCalledWith(
       expect.stringContaining('configurações do app'),
       falha,

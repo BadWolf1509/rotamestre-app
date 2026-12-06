@@ -43,6 +43,9 @@ jest.mock('@/hooks/useRevalidarPermissaoDeLocalizacao', () => ({
   useRevalidarPermissaoDeLocalizacao: jest.fn(),
 }));
 
+// Sem promessa de propósito: na web `abrirNavegacao` é síncrona e devolve
+// undefined (`navigation.web.ts`). Um mock com Promise esconderia o `.catch`
+// que quebra no navegador; quem chama usa `void`.
 jest.mock('@/lib/navigation', () => ({ abrirNavegacao: jest.fn() }));
 
 jest.mock('@/lib/maplibreWorker', () => ({

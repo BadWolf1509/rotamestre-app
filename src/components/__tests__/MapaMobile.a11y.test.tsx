@@ -65,7 +65,7 @@ jest.mock('@/lib/maplibre', () => ({
 
 // navegação externa
 jest.mock('@/lib/navigation', () => ({
-  abrirNavegacao: jest.fn(),
+  abrirNavegacao: jest.fn(() => Promise.resolve()),
 }));
 
 // toast util
