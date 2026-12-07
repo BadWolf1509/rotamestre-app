@@ -6,7 +6,7 @@ import { useNavigationActions } from '../useNavigationActions';
 
 // abrirNavegacao mockada abaixo
 jest.mock('@/lib/navigation', () => ({
-  abrirNavegacao: jest.fn(),
+  abrirNavegacao: jest.fn(() => Promise.resolve()),
 }));
 
 const makeCameraRef = () => ({
