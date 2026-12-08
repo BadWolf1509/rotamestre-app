@@ -587,6 +587,44 @@ describe('ParadaCardCompact', () => {
       // And placeholder should appear since concluida + no url yet
       expect(getByText('Sem foto registrada')).toBeTruthy();
     });
+
+    it('deve limpar imageError e voltar a exibir a foto quando fotoUrl muda', () => {
+      const signedUrl1 = 'https://signed.supabase.co/foto-1.jpg';
+      const signedUrl2 = 'https://signed.supabase.co/foto-2.jpg';
+      mockUseSignedUrl.mockReturnValue({
+        url: signedUrl1,
+        loading: false,
+        error: false,
+      });
+      const paradaComFoto = {
+        ...mockParada,
+        status: 'concluida',
+        foto_url: 'u/r/p1.jpg',
+      };
+      const { getByText, UNSAFE_getByType, rerender } = render(
+        <ParadaCardCompact {...defaultProps} parada={paradaComFoto} />,
+      );
+
+      fireEvent.press(getByText(/Rua das Flores/));
+      fireEvent(UNSAFE_getByType(Image), 'error');
+      expect(getByText('Sem foto registrada')).toBeTruthy();
+
+      mockUseSignedUrl.mockReturnValue({
+        url: signedUrl2,
+        loading: false,
+        error: false,
+      });
+      rerender(
+        <ParadaCardCompact
+          {...defaultProps}
+          parada={{ ...paradaComFoto, foto_url: 'u/r/p2.jpg' }}
+        />,
+      );
+
+      expect(UNSAFE_getByType(Image).props.source).toEqual({
+        uri: signedUrl2,
+      });
+    });
   });
 
   describe('Card Selecionado', () => {

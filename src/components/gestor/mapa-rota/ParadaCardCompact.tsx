@@ -5,7 +5,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, Platform } from 'react-native';
 
 import { StatusBadge } from '@/components/StatusBadge';
@@ -59,6 +59,10 @@ export const ParadaCardCompact = React.memo<ParadaCardCompactProps>(
     const [imageError, setImageError] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const { url: fotoUrl } = useSignedUrl(parada.foto_url);
+
+    useEffect(() => {
+      setImageError(false);
+    }, [fotoUrl]);
 
     const handlePhonePress = useCallback(() => {
       if (parada.telefone) {

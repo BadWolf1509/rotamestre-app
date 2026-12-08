@@ -4029,6 +4029,51 @@ Rollback colável (corpo e COMMENT da Migration 86 e o tipo das linhas).
 
 ---
 
+### ✅ Migration 92: fotos de entrega lidas pelo gestor da loja da rota
+
+**Arquivo:** `20261208160000_fotos_entrega_gestor_pela_rota.sql` · **✅ aplicada em 08/12/2026** pelo CLI (`db query --remote --yes`), registrada em `supabase_migrations.schema_migrations` como `20261208160000` (`INSERT ... RETURNING`). **Sonda medida:** antes da aplicação, 7 OK | 5 recusados (casos 1, 2, 3, 11 e 12, os discriminantes); com o corpo na mesma transação (desfeita), 12/12 OK; depois de aplicada, 12/12 OK. Conferência de catálogo (`pg_policies` e `pg_proc`) e checagem sob RLS como o gestor de Cabedelo (`b8906562-...`, 150/150 fotos visíveis nos últimos 30 dias, incluindo 4/4 da rota de 08/12/2026).
+
+**Por quê.** Motoristas com vínculo em múltiplas lojas rodando builds anteriores
+ao PR #513 ainda enviam fotos de entrega/retirada de rotas da loja B para a
+pasta da loja legada A (`usuarios.unidade_id`). Medido em produção em
+08/12/2026: 100 fotos de paradas concluídas estão em pasta diferente de
+`rotas.unidade_id`; em 100/100 delas o 2º segmento do path bate com
+`rotas.id`, o dono do objeto (`owner`/`owner_id`) é o próprio motorista da rota
+(com vínculo na loja da rota) e `paradas.foto_url` referencia o objeto. Como a
+policy `"fotos-entrega select"` (Migration 65) autoriza o gestor apenas pelo 1º
+segmento do path, `createSignedUrl` era recusado para o gestor da loja dona da rota.
+
+**O que faz.**
+
+- Cria `public.foto_de_rota_da_minha_loja(p_nome text, p_owner uuid, p_owner_id text)`
+  (`STABLE`, `SECURITY DEFINER`, `SET search_path = ''`, dono `postgres`,
+  EXECUTE apenas para `authenticated` e `service_role`): valida o formato UUID
+  dos dois segmentos antes do cast e retorna `true` apenas quando quem chama é
+  gestor ativo (`uu.ativo = true`, `uu.papel::text = 'gestor'`) da loja dona da
+  rota (`rotas.unidade_id`), o dono do objeto é o motorista da rota ou possui
+  vínculo em `usuario_unidades` com essa loja e o objeto está referenciado em
+  `public.paradas` (`foto_url` ou `foto_comprovante`) dessa rota.
+- Recria `"fotos-entrega select"` em `storage.objects` mantendo todos os ramos
+  da Migration 65 (`owner`, `owner_id`, gestor pelo 1º segmento,
+  `foto_de_rota_minha(name)`, `perfis` e `incidentes`) e adicionando
+  `OR public.foto_de_rota_da_minha_loja(name, owner, owner_id)`.
+- Não altera `"fotos-entrega insert"` nem `"fotos-entrega delete"`, mantendo o
+  envio de versões antigas do app funcionando sem interrupção.
+
+**Alternativas.** Autorizar o gestor pela loja da rota na policy de SELECT
+(escolhida: resolve imediatamente as 100 fotos existentes e novos envios de
+builds antigos sem mover objetos nem quebrar referências) × mover objetos no
+Storage e reescrever `paradas.foto_url` (não cobriria novos uploads de builds
+antigos enquanto os motoristas não atualizam o app).
+
+**Verificação.** Guarda estática
+`database/__tests__/migration92-fotos-gestor-pela-rota.test.ts`; sonda
+transacional `database/sondas/20261208160000_sonda_migration92.sql` (12 casos,
+desfeita pelo RAISE). Rollback colável restaura a policy da Migration 65 antes
+de remover `foto_de_rota_da_minha_loja`.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de

@@ -429,6 +429,43 @@ describe('ParadaCard', () => {
       expect(getByText('Sem foto registrada')).toBeTruthy();
       expect(UNSAFE_queryByType(Image)).toBeNull();
     });
+
+    it('deve limpar imageError e voltar a exibir a foto quando fotoUrl muda', () => {
+      const signedUrl1 = 'https://signed.supabase.co/foto-1.jpg';
+      const signedUrl2 = 'https://signed.supabase.co/foto-2.jpg';
+      mockUseSignedUrl.mockReturnValue({
+        url: signedUrl1,
+        loading: false,
+        error: false,
+      });
+      const paradaComFoto = {
+        ...mockParada,
+        status: 'concluida',
+        foto_url: 'u/r/p1.jpg',
+      };
+      const { UNSAFE_getByType, getByText, rerender } = render(
+        <ParadaCard {...defaultProps} parada={paradaComFoto} />,
+      );
+
+      fireEvent(UNSAFE_getByType(Image), 'error');
+      expect(getByText('Sem foto registrada')).toBeTruthy();
+
+      mockUseSignedUrl.mockReturnValue({
+        url: signedUrl2,
+        loading: false,
+        error: false,
+      });
+      rerender(
+        <ParadaCard
+          {...defaultProps}
+          parada={{ ...paradaComFoto, foto_url: 'u/r/p2.jpg' }}
+        />,
+      );
+
+      expect(UNSAFE_getByType(Image).props.source).toEqual({
+        uri: signedUrl2,
+      });
+    });
   });
 
   describe('Parada sem detalhes extras', () => {
