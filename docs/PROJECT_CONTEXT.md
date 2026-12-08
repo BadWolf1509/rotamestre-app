@@ -176,6 +176,9 @@ O relato de como cada uma foi descoberta está em [HISTORICO.md](HISTORICO.md).
   igualmente para upload direto e para a fila offline. No retry, não confie no
   `unidadeId` persistido no índice: filas criadas por versões antigas podem
   carregá-lo errado; resolva `rotas.unidade_id` novamente antes do upload.
+  No servidor, a Migration 92 (`foto_de_rota_da_minha_loja`) também autoriza
+  o gestor ativo de `rotas.unidade_id` a ler no SELECT de `storage.objects`
+  comprovantes já enviados (ou vindos de builds antigos) sob o prefixo legado.
 
 - **Ao registrar à mão uma migration aplicada em `supabase_migrations.schema_migrations`, nunca use `ON CONFLICT DO NOTHING`.** Use `INSERT ... RETURNING` e confira a linha devolvida: o `DO NOTHING` escondeu uma colisão de versão (a Migration 50 com a 53, que acabou registrada como `20261024121500`).
 - **Antes de criar migration, liste os timestamps** de `database/migrations` de **todos** os worktrees em `.claude/worktrees/*` e os de `schema_migrations`. Sessões paralelas escolhem o mesmo prefixo sem se ver.
@@ -365,7 +368,7 @@ estatísticas"` — o corte é a dica de rolagem. Já foi reportado como defeito
   movimento do marcador, sem recarregar. Antes disso o marcador congelava depois
   da carga inicial — ver a armadilha de publicação de realtime.
 - iOS: configuração versionada, sem build (pend. 5).
-- Banco: migrations 46 a 50, 52 a 66 e 68 a 90 aplicadas (a 90 é a última, em 10/11/2026); a 51 aguarda a pendência 30 e a 67 não foi feita (armadilha do RLS de `usuario_unidades`). O detalhe de cada uma está em `database/MIGRATIONS.md` e em `npx supabase migration list`. Faixas da Play: ver a pendência 12. Edge Functions (26/10): `delete-account` v10, `send-push-notification` v17, `criar-motorista` v23, `google-places-autocomplete` e `google-place-details` v16 (exigem usuário logado desde o #668; as versões vivas mudaram em 07 e 08/11 — consulte o painel). `google-directions` e `google-distance-matrix` foram despublicadas e saíram do repositório.
+- Banco: migrations 46 a 50, 52 a 66, 68 a 92 aplicadas (a 92 é a última, em 08/12/2026); a 51 aguarda a pendência 30 e a 67 não foi feita (armadilha do RLS de `usuario_unidades`). O detalhe de cada uma está em `database/MIGRATIONS.md` e em `npx supabase migration list`. Faixas da Play: ver a pendência 12. Edge Functions (26/10): `delete-account` v10, `send-push-notification` v17, `criar-motorista` v23, `google-places-autocomplete` e `google-place-details` v16 (exigem usuário logado desde o #668; as versões vivas mudaram em 07 e 08/11 — consulte o painel). `google-directions` e `google-distance-matrix` foram despublicadas e saíram do repositório.
 
 ## Identidades e serviços
 
