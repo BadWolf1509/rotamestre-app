@@ -17,6 +17,7 @@ const RAIZ = path.resolve(__dirname, '../../../..');
 const MAPAS = [
   'src/components/MapaWebMapLibre.tsx',
   'src/components/MapaMobile.tsx',
+  'src/components/map/MapaEsquematicoWeb.tsx',
   'src/components/motorista/home/MiniMap.tsx',
   'src/components/motorista/home/MiniMap.web.tsx',
   'src/components/motorista/NavigationMode.tsx',

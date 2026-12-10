@@ -28,6 +28,12 @@ import {
 } from '@/hooks/useLocationWatcher';
 import { useRevalidarPermissaoDeLocalizacao } from '@/hooks/useRevalidarPermissaoDeLocalizacao';
 import { logger } from '@/lib/logger';
+import { erroNaoFatalDoMapa } from '@/lib/maplibre';
+import {
+  classificarErroInicializacaoMapa,
+  diagnosticoDoErroMapa,
+  type CausaErroMapaWeb,
+} from '@/lib/maplibreDiagnostico';
 import { configureMaplibreWorker } from '@/lib/maplibreWorker';
 import { COPY_LOCALIZACAO } from '@/lib/motorista/copyDePermissao';
 import { rotuloAppExterno } from '@/lib/motorista/rotuloAppExterno';
@@ -69,6 +75,8 @@ export function NavigationMode({
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
+  const [erroMapa, setErroMapa] = useState<CausaErroMapaWeb | null>(null);
+  const [tentativaInit, setTentativaInit] = useState(0);
 
   // Use shared navigation logic hook
   const {
@@ -130,15 +138,45 @@ export function NavigationMode({
     return [userLocation.longitude, userLocation.latitude] as [number, number];
   }, [userLocation, currentStop]);
 
-  // Initialize MapLibre map (only once on mount)
+  const handleRetryMapa = useCallback(() => {
+    setErroMapa(null);
+    setMapLoaded(false);
+    setTentativaInit((n) => n + 1);
+  }, []);
+
+  // Initialize MapLibre map (only once on mount or explicit retry)
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
     // Capture initial center value
     const initialCenter = mapCenter;
     let cancelled = false;
+    let carregou = false;
     let mapInstance: maplibregl.Map | null = null;
     let removeMissingImageHandler: (() => void) | null = null;
+    let removeContextLostListener: (() => void) | null = null;
+    const markers = markersRef.current;
+
+    const descartarMapa = () => {
+      if (removeContextLostListener) {
+        removeContextLostListener();
+        removeContextLostListener = null;
+      }
+      if (removeMissingImageHandler) {
+        removeMissingImageHandler();
+        removeMissingImageHandler = null;
+      }
+      markers.forEach((marker) => marker.remove());
+      markers.clear();
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      if (mapInstance) {
+        mapInstance.remove();
+        mapInstance = null;
+      }
+      mapRef.current = null;
+      setMapLoaded(false);
+    };
 
     const initializeMap = async () => {
       try {
@@ -155,40 +193,59 @@ export function NavigationMode({
         removeMissingImageHandler =
           installOpenFreeMapMissingImageHandler(mapInstance);
 
+        const canvas = mapInstance.getCanvas?.();
+        if (canvas && typeof canvas.addEventListener === 'function') {
+          const handleContextLost = (event: Event) => {
+            event.preventDefault();
+            if (cancelled) return;
+            logger.error('[NavigationMode.web] WebGL context lost');
+            descartarMapa();
+            setErroMapa('contexto_perdido');
+          };
+          canvas.addEventListener('webglcontextlost', handleContextLost);
+          removeContextLostListener = () => {
+            canvas.removeEventListener('webglcontextlost', handleContextLost);
+          };
+        }
+
         mapInstance.on('load', () => {
+          carregou = true;
           setMapLoaded(true);
+        });
+
+        mapInstance.on('error', (e) => {
+          if (carregou || erroNaoFatalDoMapa(e)) {
+            logger.warn('[NavigationMode.web] Erro não fatal do mapa:', e);
+            return;
+          }
+          logger.error('[NavigationMode.web] Map error:', e);
+          descartarMapa();
+          setErroMapa('carregamento');
         });
 
         mapRef.current = mapInstance;
       } catch (error) {
         if (cancelled) return;
-        logger.error('[NavigationMode.web] Failed to initialize map:', error);
+        const causa = classificarErroInicializacaoMapa(error);
+        logger.error(
+          `[NavigationMode.web] Failed to initialize map (${causa}):`,
+          error,
+        );
+        descartarMapa();
+        setErroMapa(causa);
       }
     };
 
     void initializeMap();
 
-    // Copy refs to local variables for cleanup
-    const markers = markersRef.current;
-    const userMarker = userMarkerRef.current;
-
     return () => {
       cancelled = true;
-      if (removeMissingImageHandler) {
-        removeMissingImageHandler();
-      }
-      markers.forEach((marker) => marker.remove());
-      markers.clear();
-      userMarker?.remove();
-      if (mapInstance) {
-        mapInstance.remove();
-      }
-      mapRef.current = null;
+      descartarMapa();
     };
-    // Map initialization runs only once on mount - mapCenter is captured at init time
-    // and updated separately via the setCenter effect below
+    // Map initialization runs only once on mount (or explicit retry) - mapCenter
+    // is captured at init time and updated separately via the setCenter effect below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tentativaInit]);
 
   // Update map center when user location changes
   useEffect(() => {
@@ -546,6 +603,8 @@ export function NavigationMode({
     });
   };
 
+  const diagnosticoMapa = erroMapa ? diagnosticoDoErroMapa(erroMapa) : null;
+
   return (
     <View style={styles.container}>
       {/* MapLibre Map */}
@@ -556,10 +615,51 @@ export function NavigationMode({
             "Carregando mapa..." para sempre. */}
         <div ref={mapContainerRef} style={{ width: '100%', height: '100%' }} />
 
-        {!mapLoaded && (
+        {!mapLoaded && !erroMapa && (
           <View style={styles.loadingOverlay} testID="navegacao-web-carregando">
             <ActivityIndicator size="large" color={theme.colors.primary} />
             <Text style={styles.loadingText}>Carregando mapa...</Text>
+          </View>
+        )}
+
+        {diagnosticoMapa && (
+          <View style={styles.errorOverlay} testID="navegacao-web-erro">
+            <View style={styles.errorCard}>
+              <Ionicons
+                name="warning-outline"
+                size={28}
+                color={theme.colors.warningDark}
+              />
+              <Text style={styles.errorTitle}>{diagnosticoMapa.titulo}</Text>
+              <Text style={styles.errorDescription}>
+                {diagnosticoMapa.descricao}
+              </Text>
+              <Text style={styles.errorInstruction}>
+                {diagnosticoMapa.instrucao}
+              </Text>
+              <View style={styles.errorActions}>
+                <TouchableOpacity
+                  style={styles.errorPrimaryButton}
+                  onPress={handleRetryMapa}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tentar novamente"
+                >
+                  <Text style={styles.errorPrimaryButtonText}>
+                    Tentar novamente
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.errorSecondaryButton}
+                  onPress={openExternalNavigation}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Abrir no ${rotuloAppExterno(preferences.preferredNavApp)}`}
+                >
+                  <Text style={styles.errorSecondaryButtonText}>
+                    Abrir no {rotuloAppExterno(preferences.preferredNavApp)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         )}
 
@@ -589,7 +689,7 @@ export function NavigationMode({
         </View>
 
         {/* Recenter Button */}
-        {userLocation && (
+        {userLocation && !erroMapa && (
           <TouchableOpacity
             style={styles.recenterButton}
             onPress={recenterMap}
@@ -653,6 +753,75 @@ const styles = StyleSheet.create((theme: Theme) => ({
     marginTop: theme.spacing['4'],
     fontSize: theme.typography.fontSize.base,
     color: theme.colors.gray600,
+  },
+  errorOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing['6'],
+  },
+  errorCard: {
+    maxWidth: 420,
+    width: '100%',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing['5'],
+    alignItems: 'center',
+    gap: theme.spacing['2.5'],
+  },
+  errorTitle: {
+    fontSize: theme.typography.fontSize.base,
+    fontWeight: '700',
+    color: theme.colors.text,
+    textAlign: 'center',
+  },
+  errorDescription: {
+    fontSize: theme.typography.fontSize.sm,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+  },
+  errorInstruction: {
+    fontSize: theme.typography.fontSize.xs,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+  },
+  errorActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: theme.spacing['2.5'],
+    marginTop: theme.spacing['2'],
+  },
+  errorPrimaryButton: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing['4'],
+    paddingVertical: theme.spacing['2.5'],
+    borderRadius: theme.borderRadius.md,
+  },
+  errorPrimaryButtonText: {
+    fontSize: theme.typography.fontSize.sm,
+    fontWeight: '600',
+    color: theme.colors.white,
+  },
+  errorSecondaryButton: {
+    backgroundColor: theme.colors.white,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing['4'],
+    paddingVertical: theme.spacing['2.5'],
+    borderRadius: theme.borderRadius.md,
+  },
+  errorSecondaryButtonText: {
+    fontSize: theme.typography.fontSize.sm,
+    fontWeight: '600',
+    color: theme.colors.primary,
   },
   mapContainer: {
     flex: 1,

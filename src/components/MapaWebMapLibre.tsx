@@ -28,6 +28,7 @@ import {
 import { criarElementoDoPinoDaUnidade } from '@/components/map/elementoDoPinoDaUnidade';
 import { useIdadeDaPosicao } from '@/components/map/hooks/useIdadeDaPosicao';
 import { useMotoristaLocationMapLibre } from '@/components/map/hooks/useMotoristaLocationMapLibre';
+import { MapaEsquematicoWeb } from '@/components/map/MapaEsquematicoWeb';
 import {
   ehPontoDaUnidade,
   ESPEC_DO_PONTO,
@@ -39,6 +40,11 @@ import { acaoDoToqueNoPino } from '@/components/map/toqueNoPino';
 import { useRouteDirections } from '@/hooks/useRouteDirections';
 import { logger } from '@/lib/logger';
 import { erroNaoFatalDoMapa } from '@/lib/maplibre';
+import {
+  classificarErroInicializacaoMapa,
+  diagnosticoDoErroMapa,
+  type CausaErroMapaWeb,
+} from '@/lib/maplibreDiagnostico';
 import { configureMaplibreWorker } from '@/lib/maplibreWorker';
 import {
   montarPinosPorLocal,
@@ -223,7 +229,8 @@ export default function MapaWebMapLibre({
   const motoristaElementoRef = useRef<HTMLDivElement | null>(null);
   const motoristaIdadeRef = useRef<HTMLSpanElement | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [erroMapa, setErroMapa] = useState<CausaErroMapaWeb | null>(null);
+  const [tentativaInit, setTentativaInit] = useState(0);
 
   // Lidos dentro de handlers do maplibre registrados em efeitos. O clique no
   // pino dispara antes o 'click' do mapa (onMapPress limpa a seleção); a ref
@@ -402,6 +409,12 @@ export default function MapaWebMapLibre({
     [unidadeNome, temAcoes],
   );
 
+  const handleRetry = useCallback(() => {
+    setErroMapa(null);
+    setMapLoaded(false);
+    setTentativaInit((n) => n + 1);
+  }, []);
+
   // Initialize map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -409,7 +422,29 @@ export default function MapaWebMapLibre({
     let cancelled = false;
     let mapInstance: maplibregl.Map | null = null;
     let removeMissingImageHandler: (() => void) | null = null;
+    let removeContextLostListener: (() => void) | null = null;
     let carregou = false;
+
+    const descartarInstancia = () => {
+      if (removeContextLostListener) {
+        removeContextLostListener();
+        removeContextLostListener = null;
+      }
+      if (removeMissingImageHandler) {
+        removeMissingImageHandler();
+        removeMissingImageHandler = null;
+      }
+      if (mapInstance) {
+        mapInstance.remove();
+        mapInstance = null;
+      }
+      popupRef.current = null;
+      motoristaMarkerRef.current = null;
+      motoristaElementoRef.current = null;
+      motoristaIdadeRef.current = null;
+      mapRef.current = null;
+      setMapLoaded(false);
+    };
 
     const initializeMap = async () => {
       try {
@@ -428,6 +463,21 @@ export default function MapaWebMapLibre({
         removeMissingImageHandler =
           installOpenFreeMapMissingImageHandler(mapInstance);
 
+        const canvas = mapInstance.getCanvas?.();
+        if (canvas && typeof canvas.addEventListener === 'function') {
+          const handleContextLost = (event: Event) => {
+            event.preventDefault();
+            if (cancelled) return;
+            logger.error('[MapaWebMapLibre] WebGL context lost');
+            descartarInstancia();
+            setErroMapa('contexto_perdido');
+          };
+          canvas.addEventListener('webglcontextlost', handleContextLost);
+          removeContextLostListener = () => {
+            canvas.removeEventListener('webglcontextlost', handleContextLost);
+          };
+        }
+
         mapInstance.on('load', () => {
           carregou = true;
           setMapLoaded(true);
@@ -443,7 +493,8 @@ export default function MapaWebMapLibre({
           }
           // Antes do load (estilo, worker), o mapa não vai aparecer.
           logger.error('[MapaWebMapLibre] Map error:', e);
-          setLoadError('Erro ao carregar o mapa');
+          descartarInstancia();
+          setErroMapa('carregamento');
         });
 
         mapInstance.on('click', () => {
@@ -460,8 +511,13 @@ export default function MapaWebMapLibre({
         mapRef.current = mapInstance;
       } catch (error) {
         if (cancelled) return;
-        logger.error('[MapaWebMapLibre] Failed to initialize map:', error);
-        setLoadError('Erro ao inicializar o mapa');
+        const causa = classificarErroInicializacaoMapa(error);
+        logger.error(
+          `[MapaWebMapLibre] Failed to initialize map (${causa}):`,
+          error,
+        );
+        descartarInstancia();
+        setErroMapa(causa);
       }
     };
 
@@ -469,18 +525,11 @@ export default function MapaWebMapLibre({
 
     return () => {
       cancelled = true;
-      if (removeMissingImageHandler) {
-        removeMissingImageHandler();
-      }
-      if (mapInstance) {
-        mapInstance.remove();
-      }
-      mapRef.current = null;
-      setMapLoaded(false);
+      descartarInstancia();
     };
     // onMapPress vem por ref: depender dele recriaria o mapa a cada callback
     // nova do pai.
-  }, []);
+  }, [tentativaInit]);
 
   // Add/update route polyline
   useEffect(() => {
@@ -875,11 +924,24 @@ export default function MapaWebMapLibre({
     };
   }, []);
 
-  if (loadError) {
+  if (erroMapa) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>{loadError}</Text>
-      </View>
+      <MapaEsquematicoWeb
+        diagnostico={diagnosticoDoErroMapa(erroMapa)}
+        onRetry={handleRetry}
+        paradasComCoord={paradasComCoord}
+        pontosUnidade={pontosUnidade}
+        pinos={pinos}
+        polylineCoordinates={polylineCoordinates}
+        selectedParadaId={selectedParadaId}
+        onMarkerPress={onMarkerPress}
+        onSelectedMarkerPress={onSelectedMarkerPress}
+        onMapPress={onMapPress}
+        motoristaLocation={motoristaLocation}
+        motoristaNome={motoristaNome}
+        idadeDaPosicao={idadeDaPosicao}
+        unidadeNome={unidadeNome}
+      />
     );
   }
 
@@ -941,16 +1003,6 @@ const styles = StyleSheet.create((theme: Theme) => ({
     marginTop: theme.spacing['2.5'],
     fontSize: theme.typography.fontSize.sm,
     color: theme.colors.textSecondary,
-  },
-  errorContainer: {
-    height: 400,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.colors.errorLight,
-  },
-  errorText: {
-    fontSize: theme.typography.fontSize.sm,
-    color: theme.colors.error,
   },
   routeErrorBadge: {
     position: 'absolute',

@@ -30,6 +30,8 @@ export const CORES_SOBRE_O_MAPA = {
   // Modo navegação: contorno do checkpoint e pino de parada não-próxima.
   contorno: claro.gray200,
   apagada: claro.gray400,
+  // Fundo claro do mapa esquemático fallback, independente do tema escuro.
+  fundoEsquematico: claro.gray50,
   // Texto do popup do mapa web: o popup do MapLibre tem fundo sempre branco.
   // Sem cor própria, o texto herda a da página, que no escuro é clara e some;
   // o `textSecondary` do escuro (#d1d5db) também.

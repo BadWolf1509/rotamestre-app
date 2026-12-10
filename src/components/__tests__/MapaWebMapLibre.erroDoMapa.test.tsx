@@ -6,10 +6,11 @@
  * derruba. E trocar o `onMapPress` não pode recriar o mapa.
  */
 
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 
 import { logger } from '@/lib/logger';
+import { getOpenFreeMapStyle } from '@/lib/openFreeMapStyle';
 
 jest.mock('@/components/map/hooks/useMotoristaLocationMapLibre', () => ({
   useMotoristaLocationMapLibre: () => ({ location: null }),
@@ -25,10 +26,22 @@ jest.mock('@/lib/openFreeMapStyle', () => ({
 }));
 
 type Handler = (...args: unknown[]) => void;
+type CanvasListener = (event: Event) => void;
+
+const mockCanvasListeners = new Map<string, CanvasListener>();
 
 const mockMapa = {
   handlers: new Map<string, Handler>(),
   remove: jest.fn(),
+  canvas: {
+    style: {} as Record<string, string>,
+    addEventListener: jest.fn((evento: string, cb: CanvasListener) => {
+      mockCanvasListeners.set(evento, cb);
+    }),
+    removeEventListener: jest.fn((evento: string) => {
+      mockCanvasListeners.delete(evento);
+    }),
+  },
 };
 const mockCriarMapa = jest.fn();
 
@@ -50,7 +63,7 @@ jest.mock('maplibre-gl', () => {
       removeLayer: jest.fn(),
       removeSource: jest.fn(),
       setPaintProperty: jest.fn(),
-      getCanvas: jest.fn(() => ({ style: {} })),
+      getCanvas: jest.fn(() => mockMapa.canvas),
       fitBounds: jest.fn(),
       flyTo: jest.fn(),
       style: {},
@@ -111,8 +124,12 @@ const MENSAGEM = 'Erro ao carregar o mapa';
 describe('MapaWebMapLibre – erro do mapa', () => {
   beforeEach(() => {
     mockMapa.handlers.clear();
+    mockCanvasListeners.clear();
     mockMapa.remove.mockClear();
-    mockCriarMapa.mockClear();
+    mockMapa.canvas.addEventListener.mockClear();
+    mockMapa.canvas.removeEventListener.mockClear();
+    mockCriarMapa.mockReset();
+    (getOpenFreeMapStyle as jest.Mock).mockResolvedValue('mock-style-url');
     jest.spyOn(logger, 'warn').mockImplementation(() => {});
     jest.spyOn(logger, 'error').mockImplementation(() => {});
   });
@@ -154,12 +171,71 @@ describe('MapaWebMapLibre – erro do mapa', () => {
     expect(queryByText(MENSAGEM)).toBeNull();
   });
 
-  it('erro de estilo antes do load mostra a mensagem', async () => {
-    const { getByText } = await renderizar();
+  it('erro de estilo antes do load mostra a mensagem, remove a instância uma vez e exibe o esquemático', async () => {
+    const { getByText, getByTestId, unmount } = await renderizar();
 
     disparar('error', { error: new Error('style') });
 
     expect(getByText(MENSAGEM)).toBeTruthy();
+    expect(getByTestId('mapa-web-esquematico')).toBeTruthy();
+    expect(mockMapa.remove).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(mockMapa.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('GPUInitializationError exibe diagnóstico de WebGL2, fallback esquemático e permite tentar novamente', async () => {
+    const gpuError = new Error('WebGL2 is required to display this map');
+    gpuError.name = 'GPUInitializationError';
+    mockCriarMapa.mockImplementationOnce(() => {
+      throw gpuError;
+    });
+
+    const { getByText, getByTestId, getByLabelText, queryByTestId } =
+      await renderizar();
+
+    expect(
+      getByText('Mapa interativo indisponível neste navegador'),
+    ).toBeTruthy();
+    expect(getByText(/chrome:\/\/settings\/system/)).toBeTruthy();
+    expect(getByTestId('mapa-web-esquematico')).toBeTruthy();
+    expect(mockCriarMapa).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('Tentar novamente'));
+    });
+
+    expect(mockCriarMapa).toHaveBeenCalledTimes(2);
+    expect(queryByTestId('mapa-web-erro-banner')).toBeNull();
+  });
+
+  it('falha de rede ao buscar estilo exibe diagnóstico de rede', async () => {
+    (getOpenFreeMapStyle as jest.Mock).mockRejectedValueOnce(
+      new TypeError('Failed to fetch'),
+    );
+
+    const { getByText, getByTestId } = await renderizar();
+
+    expect(
+      getByText('Não foi possível carregar o mapa pela rede'),
+    ).toBeTruthy();
+    expect(getByTestId('mapa-web-esquematico')).toBeTruthy();
+  });
+
+  it('webglcontextlost no canvas descarta a instância e exibe diagnóstico de contexto perdido', async () => {
+    const { getByText, getByTestId } = await renderizar();
+    disparar('load');
+
+    const listener = mockCanvasListeners.get('webglcontextlost');
+    expect(listener).toBeDefined();
+
+    act(() => {
+      listener?.({ preventDefault: jest.fn() } as unknown as Event);
+    });
+
+    expect(mockMapa.remove).toHaveBeenCalledTimes(1);
+    expect(getByText('O mapa perdeu a conexão gráfica')).toBeTruthy();
+    expect(getByTestId('mapa-web-esquematico')).toBeTruthy();
   });
 
   it('trocar o onMapPress não recria o mapa e o clique usa o mais novo', async () => {
