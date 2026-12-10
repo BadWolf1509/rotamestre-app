@@ -20,6 +20,10 @@ import {
 import { useRouteDirections } from '@/hooks/useRouteDirections';
 import { logger } from '@/lib/logger';
 import { erroNaoFatalDoMapa } from '@/lib/maplibre';
+import {
+  classificarErroInicializacaoMapa,
+  diagnosticoDoErroMapa,
+} from '@/lib/maplibreDiagnostico';
 import { configureMaplibreWorker } from '@/lib/maplibreWorker';
 import { temCoordenadaValida } from '@/lib/motorista/coordenadaValida';
 import { montarPinosDoMiniMap } from '@/lib/motorista/pinosPorLocal';
@@ -326,6 +330,28 @@ export function MiniMap({
     let carregou = false;
     let mapInstance: maplibregl.Map | null = null;
     let removeMissingImageHandler: (() => void) | null = null;
+    let removeContextLostListener: (() => void) | null = null;
+
+    const descartarMapa = () => {
+      if (removeContextLostListener) {
+        removeContextLostListener();
+        removeContextLostListener = null;
+      }
+      if (removeMissingImageHandler) {
+        removeMissingImageHandler();
+        removeMissingImageHandler = null;
+      }
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      if (mapInstance) {
+        mapInstance.remove();
+        mapInstance = null;
+      }
+      mapRef.current = null;
+      setMapReady(false);
+    };
 
     const initializeMap = async () => {
       try {
@@ -345,6 +371,21 @@ export function MiniMap({
         removeMissingImageHandler =
           installOpenFreeMapMissingImageHandler(mapInstance);
 
+        const canvas = mapInstance.getCanvas?.();
+        if (canvas && typeof canvas.addEventListener === 'function') {
+          const handleContextLost = (event: Event) => {
+            event.preventDefault();
+            if (cancelled) return;
+            logger.error('[MiniMap.web] WebGL context lost');
+            descartarMapa();
+            setMapError(diagnosticoDoErroMapa('contexto_perdido').titulo);
+          };
+          canvas.addEventListener('webglcontextlost', handleContextLost);
+          removeContextLostListener = () => {
+            canvas.removeEventListener('webglcontextlost', handleContextLost);
+          };
+        }
+
         mapInstance.on('load', () => {
           carregou = true;
           setMapReady(true);
@@ -361,19 +402,18 @@ export function MiniMap({
           // Antes do load (estilo, worker), o mapa não vai aparecer: descarta
           // a instância e mostra o fallback.
           logger.error('[MiniMap.web] Map error:', e);
-          if (removeMissingImageHandler) {
-            removeMissingImageHandler();
-            removeMissingImageHandler = null;
-          }
-          mapInstance?.remove();
-          mapInstance = null;
-          mapRef.current = null;
+          descartarMapa();
           setMapError('Erro ao carregar mapa');
         });
       } catch (error) {
         if (cancelled) return;
-        logger.error('[MiniMap.web] Failed to initialize map:', error);
-        setMapError('Erro ao inicializar mapa');
+        const causa = classificarErroInicializacaoMapa(error);
+        logger.error(
+          `[MiniMap.web] Failed to initialize map (${causa}):`,
+          error,
+        );
+        descartarMapa();
+        setMapError(diagnosticoDoErroMapa(causa).titulo);
       }
     };
 
@@ -381,18 +421,7 @@ export function MiniMap({
 
     return () => {
       cancelled = true;
-      if (removeMissingImageHandler) {
-        removeMissingImageHandler();
-      }
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
-      userMarkerRef.current?.remove();
-      userMarkerRef.current = null;
-      if (mapInstance) {
-        mapInstance.remove();
-      }
-      mapRef.current = null;
-      setMapReady(false);
+      descartarMapa();
     };
   }, []);
 
@@ -601,6 +630,7 @@ export function MiniMap({
             styles.fallbackContainer,
             { height: 56 },
           ]}
+          accessibilityHint={mapError}
         >
           <View style={styles.compactRow}>
             <Ionicons
@@ -627,6 +657,7 @@ export function MiniMap({
           onPress={openGoogleMaps}
           activeOpacity={0.95}
           accessibilityLabel="Abrir rota no Google Maps"
+          accessibilityHint={mapError}
           accessibilityRole="button"
         >
           <View style={styles.compactRow}>

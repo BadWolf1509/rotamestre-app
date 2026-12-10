@@ -40,6 +40,7 @@ const COMPONENTES_NATIVOS = [
 const COMPONENTES_WEB = [
   'src/components/MapaWebMapLibre.tsx',
   'src/components/motorista/home/MiniMap.web.tsx',
+  'src/components/motorista/NavigationMode.web.tsx',
 ];
 
 /**

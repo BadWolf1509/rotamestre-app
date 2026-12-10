@@ -15,11 +15,12 @@
  * MapaWebMapLibre.camera.test.tsx).
  */
 
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import * as maplibregl from 'maplibre-gl';
 import React from 'react';
 
 import { CORES_SOBRE_O_MAPA } from '@/components/map/coresSobreOMapa';
+import { logger } from '@/lib/logger';
 import { PREFERENCIAS_PADRAO } from '@/lib/motorista/preferenciasNavegacaoPadrao';
 
 jest.mock('expo-location', () => ({
@@ -121,23 +122,30 @@ jest.mock('@/hooks/navigation', () => ({
 
 type Handler = (...args: unknown[]) => void;
 
-const mockMapa = { handlers: new Map<string, Handler>() };
+const mockMapa = {
+  handlers: new Map<string, Handler>(),
+  instancias: [] as Array<{ remove: jest.Mock }>,
+};
 
 jest.mock('maplibre-gl', () => {
-  const MockMap = jest.fn().mockImplementation(() => ({
-    on: jest.fn((evento: string, handler: Handler) => {
-      mockMapa.handlers.set(evento, handler);
-    }),
-    remove: jest.fn(),
-    setCenter: jest.fn(),
-    flyTo: jest.fn(),
-    getLayer: jest.fn(() => undefined),
-    getSource: jest.fn(() => undefined),
-    addSource: jest.fn(),
-    addLayer: jest.fn(),
-    removeLayer: jest.fn(),
-    removeSource: jest.fn(),
-  }));
+  const MockMap = jest.fn().mockImplementation(() => {
+    const instancia = {
+      on: jest.fn((evento: string, handler: Handler) => {
+        mockMapa.handlers.set(evento, handler);
+      }),
+      remove: jest.fn(),
+      setCenter: jest.fn(),
+      flyTo: jest.fn(),
+      getLayer: jest.fn(() => undefined),
+      getSource: jest.fn(() => undefined),
+      addSource: jest.fn(),
+      addLayer: jest.fn(),
+      removeLayer: jest.fn(),
+      removeSource: jest.fn(),
+    };
+    mockMapa.instancias.push(instancia);
+    return instancia;
+  });
   const Marker = jest.fn().mockImplementation(() => {
     const marker = {
       setLngLat: jest.fn(() => marker),
@@ -195,6 +203,9 @@ describe('NavigationMode.web – mapa inicializa', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockMapa.handlers.clear();
+    mockMapa.instancias = [];
+    jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    jest.spyOn(logger, 'error').mockImplementation(() => {});
     // O real devolve um proxy NOVO de theme a cada render, com
     // theme.colors estável (ver PR #596).
     jest
@@ -202,6 +213,10 @@ describe('NavigationMode.web – mapa inicializa', () => {
       .mockImplementation(
         () => ({ ...base, theme: { ...base.theme } }) as never,
       );
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('cria o mapa no container e sai do "Carregando mapa..." no load', async () => {
@@ -227,6 +242,51 @@ describe('NavigationMode.web – mapa inicializa', () => {
     tela.rerender(elemento());
 
     expect(MockMarker.mock.calls.length).toBe(marcadoresNoLoad);
+  });
+
+  it('sai de "Carregando mapa..." com GPUInitializationError e permite tentar novamente', async () => {
+    const gpuError = new Error('WebGL2 is required');
+    gpuError.name = 'GPUInitializationError';
+    MockMap.mockImplementationOnce(() => {
+      throw gpuError;
+    });
+
+    const tela = render(elemento(), { createNodeMock: () => ({}) });
+    await act(async () => {});
+
+    expect(tela.queryByTestId('navegacao-web-carregando')).toBeNull();
+    expect(tela.getByTestId('navegacao-web-erro')).toBeTruthy();
+    expect(
+      tela.getByText('Mapa interativo indisponível neste navegador'),
+    ).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.press(tela.getByLabelText('Tentar novamente'));
+    });
+
+    expect(MockMap).toHaveBeenCalledTimes(2);
+    expect(tela.queryByTestId('navegacao-web-erro')).toBeNull();
+  });
+
+  it('erro fatal antes do load remove a instância e exibe erro, mas erro de tile mantém o mapa', async () => {
+    const tela = render(elemento(), { createNodeMock: () => ({}) });
+    await act(async () => {});
+
+    act(() => {
+      mockMapa.handlers.get('error')?.({
+        sourceId: 'openmaptiles',
+        tile: {},
+        error: new Error('404'),
+      });
+    });
+    expect(tela.queryByTestId('navegacao-web-erro')).toBeNull();
+
+    act(() => {
+      mockMapa.handlers.get('error')?.({ error: new Error('style') });
+    });
+    expect(mockMapa.instancias[0].remove).toHaveBeenCalledTimes(1);
+    expect(tela.getByTestId('navegacao-web-erro')).toBeTruthy();
+    expect(tela.getByText('Erro ao carregar o mapa')).toBeTruthy();
   });
 });
 

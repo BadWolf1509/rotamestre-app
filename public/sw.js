@@ -5,12 +5,13 @@
  * - App Shell (HTML, CSS, JS): Cache First (assets com hash são imutáveis)
  * - index.html: Network First (sempre buscar a versão mais recente)
  * - API (Supabase): Network First com fallback offline
- * - Tiles de mapa (OpenFreeMap): Cache First (imutáveis por natureza)
+ * - Estilo do mapa (OpenFreeMap): Network First (só JSON, nunca cacheia HTML)
+ * - Tiles de mapa (OpenFreeMap): Cache First (ignora/não grava HTML)
  * - Fontes: Cache First (imutáveis)
  * - Fallback offline para requests que falham
  */
 
-const CACHE_NAME = 'rotamestre-v3';
+const CACHE_NAME = 'rotamestre-v4';
 const OFFLINE_URL = '/offline.html';
 
 // Assets para pré-cache (app shell mínimo)
@@ -65,8 +66,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirstWithOfflineFallback(request));
   } else if (isStaticAsset(url)) {
     event.respondWith(cacheFirst(request));
+  } else if (isMapStyle(url)) {
+    event.respondWith(networkFirstMapStyle(request));
   } else if (isMapTile(url)) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirstMapAsset(request));
   } else if (isApiRequest(url)) {
     event.respondWith(networkFirst(request));
   } else if (isFont(url)) {
@@ -92,12 +95,28 @@ function isStaticAsset(url) {
   );
 }
 
+function isMapStyle(url) {
+  return (
+    url.hostname.includes('tiles.openfreemap.org') &&
+    url.pathname.startsWith('/styles/')
+  );
+}
+
 function isMapTile(url) {
   return (
     url.hostname.includes('tiles.openfreemap.org') ||
-    url.hostname.includes('basemaps.cartocdn.com') ||
     url.pathname.includes('/tiles/')
   );
+}
+
+function isHtmlResponse(response) {
+  const contentType = response.headers.get('content-type') || '';
+  return contentType.toLowerCase().includes('text/html');
+}
+
+function isJsonResponse(response) {
+  const contentType = response.headers.get('content-type') || '';
+  return contentType.toLowerCase().includes('application/json');
 }
 
 function isApiRequest(url) {
@@ -120,6 +139,47 @@ function isFont(url) {
 }
 
 // --- Estratégias de cache ---
+
+/**
+ * Network First para estilo do mapa (só grava JSON válido no cache).
+ */
+async function networkFirstMapStyle(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok && isJsonResponse(response) && !isHtmlResponse(response)) {
+      const cache = await caches.open(CACHE_NAME);
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    const cached = await caches.match(request);
+    if (cached && isJsonResponse(cached) && !isHtmlResponse(cached)) {
+      return cached;
+    }
+    return new Response('Offline', { status: 503 });
+  }
+}
+
+/**
+ * Cache First para assets de mapa (nunca retorna ou grava HTML de portal/proxy).
+ */
+async function cacheFirstMapAsset(request) {
+  const cached = await caches.match(request);
+  if (cached && !isHtmlResponse(cached)) {
+    return cached;
+  }
+
+  try {
+    const response = await fetch(request);
+    if (response.ok && !isHtmlResponse(response)) {
+      const cache = await caches.open(CACHE_NAME);
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch {
+    return new Response('Offline', { status: 503 });
+  }
+}
 
 /**
  * Cache First: busca no cache, se não tiver vai na rede.
