@@ -340,6 +340,7 @@ export default function MapaRota() {
         currentMotoristaNome={rota.motorista?.nome}
         currentMotoristaForaDaLojaNome={rota.motorista_fora_da_loja_nome}
         unidadeId={rota.unidade_id || ''}
+        rotaData={rota.data}
         onConfirm={async (newId, newNome) => {
           await handleChangeDriver(newId, newNome);
           modals.closeChangeDriverModal();
