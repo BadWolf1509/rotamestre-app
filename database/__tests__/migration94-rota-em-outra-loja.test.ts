@@ -109,6 +109,12 @@ describe('Migration 94: rota em outra loja e trava do início', () => {
     expect(condicao).toMatch(/o\.motorista_id = auth\.uid\(\)/);
     expect(condicao).toMatch(/o\.id <> p_rota_id/);
     expect(condicao).toMatch(/o\.status = 'em_andamento'/);
+    // Só conta rota de loja onde o motorista tem vínculo ativo (a mesma regra
+    // que o corpo usa para a própria rota): a de loja com vínculo inativo ele
+    // não vê nem conclui, e o travaria.
+    expect(condicao).toMatch(
+      /EXISTS \(\s*SELECT 1 FROM public\.usuario_unidades ou\s+WHERE ou\.usuario_id = auth\.uid\(\)\s+AND ou\.unidade_id = o\.unidade_id\s+AND ou\.ativo = true\s*\)/,
+    );
     expect(retorno).toBe('situacao_mudou');
     // A trava vem antes de qualquer escrita.
     expect(corpoIniciar.indexOf(ramo?.[0] ?? '§')).toBeLessThan(
@@ -158,12 +164,16 @@ describe('Migration 94: rota em outra loja e trava do início', () => {
     expect(rollback).toMatch(/RETURN 'iniciada';/);
   });
 
-  it('a sonda cobre os 7 casos e termina em RAISE', () => {
-    for (let caso = 1; caso <= 7; caso++) {
+  it('a sonda cobre os 8 casos e termina em RAISE', () => {
+    for (let caso = 1; caso <= 8; caso++) {
       expect(sonda).toContain(`' | ${caso} OK:`);
     }
     expect(sonda).toContain('public.motoristas_com_rota_em_outra_loja(');
     expect(sonda).toContain('public.iniciar_rota(v_ra2)');
+    // Caso 8: vínculo do motorista na outra loja desativado antes do início.
+    expect(sonda).toMatch(
+      /UPDATE public\.usuario_unidades SET ativo = false\s+WHERE usuario_id = v_m AND unidade_id = v_ub;/,
+    );
     expect(sonda).toMatch(/RAISE EXCEPTION 'SONDA M94 \(desfeita\)/);
   });
 

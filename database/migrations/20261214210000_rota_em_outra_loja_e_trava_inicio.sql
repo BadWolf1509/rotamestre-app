@@ -18,7 +18,8 @@
 --      trocar o motorista, e não repetir serviço entre lojas.
 --
 --   2. `iniciar_rota` (Migration 88) recusa iniciar uma rota pendente quando
---      o mesmo motorista já tem OUTRA rota `em_andamento` (em qualquer loja):
+--      o mesmo motorista já tem OUTRA rota `em_andamento` (em qualquer loja
+--      onde ele tem vínculo ativo — a de loja com vínculo inativo não conta):
 --      devolve `situacao_mudou` sem mexer em nada. Não é um retorno novo de
 --      propósito: o app publicado só trata `situacao_mudou` e `sem_permissao`
 --      como recusa (`useRouteActions.ts`, `startRoute`); qualquer outro texto
@@ -121,7 +122,9 @@ BEGIN
   END IF;
 
   -- Migration 94: uma rota em andamento por motorista. Outra rota dele já em
-  -- andamento (em qualquer loja) recusa o início desta, sem mexer em nada.
+  -- andamento (em qualquer loja onde ele tem vínculo ativo) recusa o início
+  -- desta, sem mexer em nada. Rota de loja cujo vínculo está inativo não
+  -- conta: o motorista não a vê nem consegue concluí-la, e ela o travaria.
   -- 'situacao_mudou' porque o app publicado lê qualquer outro texto como
   -- "iniciada"; com ele, recarrega e mostra a rota em andamento.
   -- Serializa os inícios do motorista: em READ COMMITTED, dois inícios simultâneos de rotas diferentes passariam os dois pelo EXISTS.
@@ -131,6 +134,12 @@ BEGIN
      WHERE o.motorista_id = auth.uid()
        AND o.id <> p_rota_id
        AND o.status = 'em_andamento'
+       AND EXISTS (
+         SELECT 1 FROM public.usuario_unidades ou
+          WHERE ou.usuario_id = auth.uid()
+            AND ou.unidade_id = o.unidade_id
+            AND ou.ativo = true
+       )
   ) THEN
     RETURN 'situacao_mudou';
   END IF;
@@ -188,7 +197,7 @@ REVOKE ALL ON FUNCTION public.iniciar_rota(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.iniciar_rota(uuid) TO authenticated, service_role;
 
 COMMENT ON FUNCTION public.iniciar_rota(uuid) IS
-  'Migration 88: o motorista da rota (cadastro ativo, vínculo ativo na loja) inicia a rota pendente numa transação: rota em_andamento com iniciada_em, partida concluída e 1ª parada real em andamento. Idempotente: rota já em andamento devolve ja_iniciada e completa o que faltar. Migration 94: com outra rota do mesmo motorista em andamento, a pendente não inicia (situacao_mudou). Devolve iniciada | ja_iniciada | situacao_mudou | sem_permissao.';
+  'Migration 88: o motorista da rota (cadastro ativo, vínculo ativo na loja) inicia a rota pendente numa transação: rota em_andamento com iniciada_em, partida concluída e 1ª parada real em andamento. Idempotente: rota já em andamento devolve ja_iniciada e completa o que faltar. Migration 94: com outra rota do mesmo motorista em andamento numa loja onde ele tem vínculo ativo, a pendente não inicia (situacao_mudou). Devolve iniciada | ja_iniciada | situacao_mudou | sem_permissao.';
 
 COMMIT;
 

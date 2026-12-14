@@ -5,8 +5,9 @@
 -- mesma sessão: depois de aplicá-la, ou, para conferir antes, na MESMA
 -- execução que o corpo da migration (sem o BEGIN/COMMIT dela), para que o
 -- RAISE do fim desfaça as duas coisas. Sem a migration, saem FALHOU os casos
--- 1 a 5 e 7 (a RPC nova não existe; o erro é capturado em cada caso) e o 6
--- (a segunda rota inicia em vez de ser recusada).
+-- 1 a 5 e 7 (a RPC nova não existe; o erro é capturado em cada caso), o 6
+-- (a segunda rota inicia em vez de ser recusada) e o 8 (o controle, com o
+-- vínculo em B ativo, inicia em vez de ser recusado).
 --
 -- Cenário (não depende de dado real): lojas A e B; gestor GA, gestor ativo de
 -- A; gestor GB, só de B; motorista M, com vínculo ativo de motorista em A e em
@@ -38,6 +39,11 @@
 --    7. catálogo: as duas funções DEFINER, search_path vazio, dona postgres;
 --       a nova STABLE, sem EXECUTE de PUBLIC/anon e com EXECUTE de
 --       authenticated; COMMENT da Migration 94 nas duas
+--    8. trava só conta rota de loja com vínculo ativo: a 1ª rota de A é
+--       concluída e a de M em B (hoje+5) vai para em_andamento; com o vínculo
+--       de M em B ativo, iniciar a 2ª de A → 'situacao_mudou' (controle); com o
+--       vínculo de M em B inativo → 'iniciada'
+--    9. sanidade: nenhuma rota dos motoristas da sonda fora das dela
 -- ============================================================================
 DO $$
 DECLARE
@@ -50,13 +56,13 @@ DECLARE
   v_m uuid := gen_random_uuid();      -- motorista de A e de B
   v_x uuid := gen_random_uuid();      -- motorista só de B
   v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
-  v_rb1 uuid := gen_random_uuid();    -- M em B, pendente (hoje → amanhã → hoje+5)
+  v_rb1 uuid := gen_random_uuid();    -- M em B, pendente (hoje → amanhã → hoje+5; em_andamento no caso 8)
   v_rb_and uuid := gen_random_uuid(); -- M em B, ontem (vira em_andamento, depois concluida)
   v_rb_conc uuid := gen_random_uuid();-- M em B, hoje, concluida
   v_rb_canc uuid := gen_random_uuid();-- M em B, hoje, cancelada
   v_rx uuid := gen_random_uuid();     -- X em B, pendente de hoje
   v_ra1 uuid := gen_random_uuid();    -- M em A, pendente de hoje (inicia no caso 6)
-  v_ra2 uuid := gen_random_uuid();    -- M em A, pendente de hoje (recusada no caso 6)
+  v_ra2 uuid := gen_random_uuid();    -- M em A, pendente de hoje (recusada no caso 6, inicia no 8)
   v_rotas uuid[];
   v_200 uuid[];
   v_201 uuid[];
@@ -353,11 +359,48 @@ BEGIN
     r := r || ' | 7 FALHOU: erro inesperado (' || SQLSTATE || ' ' || SQLERRM || ')';
   END;
 
+  -- ---------------------------------------------------------------------------
+  -- 8. a trava só conta rota de loja onde o motorista tem vínculo ativo
+  -- ---------------------------------------------------------------------------
+  -- Como postgres, fora do bloco do caso: a 1ª rota de A é concluída (paradas
+  -- antes) e a de M em B vai para em_andamento.
+  UPDATE public.paradas SET status = 'concluida' WHERE rota_id = v_ra1;
+  UPDATE public.rotas SET status = 'concluida', concluida_em = now() WHERE id = v_ra1;
+  UPDATE public.rotas SET status = 'em_andamento', iniciada_em = now() WHERE id = v_rb1;
+  BEGIN
+    -- Controle: com o vínculo de M em B ativo, a rota de B trava o início.
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_m, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    v_res := public.iniciar_rota(v_ra2);
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', '', true);
+    -- O vínculo de M em B fica inativo (como postgres).
+    UPDATE public.usuario_unidades SET ativo = false
+     WHERE usuario_id = v_m AND unidade_id = v_ub;
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', v_m, 'role', 'authenticated')::text, true);
+    SET LOCAL ROLE authenticated;
+    v_res2 := public.iniciar_rota(v_ra2);
+    RESET ROLE;
+    PERFORM set_config('request.jwt.claims', '', true);
+    SELECT status INTO v_status FROM public.rotas WHERE id = v_rb1;
+    SELECT status INTO v_status2 FROM public.rotas WHERE id = v_ra2;
+    r := r || CASE WHEN v_res = 'situacao_mudou' AND v_res2 = 'iniciada'
+                    AND v_status = 'em_andamento' AND v_status2 = 'em_andamento'
+      THEN ' | 8 OK: rota em andamento em B trava com vínculo ativo (controle) e não trava com vínculo inativo'
+      ELSE ' | 8 FALHOU: vínculo ativo ' || coalesce(v_res, 'nulo')
+           || ', vínculo inativo ' || coalesce(v_res2, 'nulo')
+           || ', rota de B ' || coalesce(v_status, 'nula') || ', 2ª de A ' || coalesce(v_status2, 'nula') END;
+  EXCEPTION WHEN OTHERS THEN
+    r := r || ' | 8 FALHOU: erro inesperado (' || SQLSTATE || ' ' || SQLERRM || ')';
+  END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '', true);
+
   -- Sanidade: nenhuma rota dos motoristas da sonda fora das dela.
   SELECT count(*) INTO v_n FROM public.rotas
    WHERE motorista_id IN (v_m, v_x) AND id <> ALL (v_rotas);
   IF v_n <> 0 THEN
-    r := r || ' | 8 FALHOU: ' || v_n || ' rota(s) dos motoristas da sonda fora das dela';
+    r := r || ' | 9 FALHOU: ' || v_n || ' rota(s) dos motoristas da sonda fora das dela';
   END IF;
 
   -- ---------------------------------------------------------------------------

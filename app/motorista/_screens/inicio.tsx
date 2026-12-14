@@ -267,10 +267,6 @@ function MotoristaInicioContent() {
     }
   };
 
-  // "Fazer esta primeiro": grava a preferida e recarrega. Devolve a promessa
-  // para a seção ignorar novos toques até a escolha terminar.
-  const handlePreferirRota = (rotaId: string) => preferirRota(rotaId);
-
   // Handler para mudança no checklist pré-rota
   const handleChecklistChange = (canStart: boolean, _allOk: boolean) => {
     setCanStartRoute(canStart);
@@ -521,7 +517,9 @@ function MotoristaInicioContent() {
             nextStop={nextStop}
             location={location}
             outrasRotas={outrasRotas}
-            onPreferirRota={handlePreferirRota}
+            // "Fazer esta primeiro": useCallback estável do contexto; devolve
+            // a promessa para a seção ignorar toques até a escolha terminar.
+            onPreferirRota={preferirRota}
             onSwipeLeft={handleSkipStop}
             onSwipeRight={handleCompleteStop}
             onPress={handleMainAction}
