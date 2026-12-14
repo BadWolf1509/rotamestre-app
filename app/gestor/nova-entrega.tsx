@@ -29,6 +29,7 @@ import { useDesktopHeaderMenu } from '@/hooks/useDesktopHeaderMenu';
 import { useNovaEntrega } from '@/hooks/useNovaEntrega';
 import { mensagemParadaDuplicada } from '@/hooks/useNovaEntrega.helpers';
 import { useResponsive } from '@/hooks/useResponsive';
+import { confirmarMotoristaComRotaEmOutraLoja } from '@/lib/motorista/confirmarMotoristaComRotaEmOutraLoja';
 import { confirmarMotoristaNuncaEntrou } from '@/lib/motorista/confirmarMotoristaNuncaEntrou';
 import { plural } from '@/lib/plural';
 import { useUnistyles } from '@/utils/styles';
@@ -204,6 +205,13 @@ export default function NovaEntrega() {
       'lancar',
     );
     if (!seguir) return;
+    // Rota em aberto em outra loja no mesmo dia: combinar antes de lançar.
+    const seguirOutraLoja = await confirmarMotoristaComRotaEmOutraLoja(
+      showConfirm,
+      selectedDriver,
+      'lancar',
+    );
+    if (!seguirOutraLoja) return;
     setReviewVisible(true);
   }, [
     canGenerateRoute,
