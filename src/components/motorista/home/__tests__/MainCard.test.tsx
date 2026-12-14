@@ -198,9 +198,7 @@ jest.mock('@/design-system', () => {
   return {
     // Repassa as props como o Text real (maxFontSizeMultiplier etc.)
     Text: (props: any) => <Text {...props} />,
-    Button: ({ children, onPress }: any) => (
-      <View onTouchEnd={onPress}>{children}</View>
-    ),
+    Button: ({ title, onPress }: any) => <Text onPress={onPress}>{title}</Text>,
     Card: ({ children }: any) => <View>{children}</View>,
     EmptyState: ({ title, description }: any) => (
       <View>
@@ -803,6 +801,65 @@ describe('MainCard', () => {
       expect(
         StyleSheet.flatten(getByTestId('selos-parada').props.style).flexWrap,
       ).toBe('wrap');
+    });
+  });
+
+  describe('outras rotas', () => {
+    const outra = {
+      id: 'r2',
+      unidade_nome: 'Loja Sul',
+      data: null,
+      status: 'pendente' as const,
+      created_at: '2025-01-07T08:00:00Z',
+      totalParadas: 4,
+      primeiraParada: 'Av. Central, 50',
+    };
+
+    it('pendente: mostra a seção no lugar do selo +N, e o botão chama onPreferirRota', () => {
+      const onPreferirRota = jest.fn();
+      const { getByText, queryByText } = render(
+        <MainCard
+          {...defaultProps}
+          state="pending"
+          route={{ id: 'r1', status: 'pendente', unidade_nome: 'Loja Norte' }}
+          paradas={[]}
+          outrasRotas={[outra]}
+          onPreferirRota={onPreferirRota}
+        />,
+      );
+
+      // O antigo selo "+N" contava as outras; agora a seção as lista.
+      expect(queryByText('+1')).toBeNull();
+      expect(getByText('OUTRAS ROTAS')).toBeTruthy();
+      expect(getByText('Loja Sul')).toBeTruthy();
+      expect(getByText('4 paradas')).toBeTruthy();
+      fireEvent.press(getByText('Fazer esta primeiro'));
+      expect(onPreferirRota).toHaveBeenCalledWith('r2');
+    });
+
+    it('ativa: mostra a seção sem o botão', () => {
+      const parada = {
+        id: 'e',
+        endereco: 'Rua X, 1',
+        ordem: 1,
+        status: 'em_andamento',
+        latitude: -7.1,
+        longitude: -34.8,
+      };
+      const { getByText, queryByText } = render(
+        <MainCard
+          {...defaultProps}
+          state="active"
+          route={{ id: 'r1', status: 'em_andamento' }}
+          paradas={[parada]}
+          currentStop={parada}
+          outrasRotas={[outra]}
+          onPreferirRota={jest.fn()}
+        />,
+      );
+
+      expect(getByText('Loja Sul')).toBeTruthy();
+      expect(queryByText('Fazer esta primeiro')).toBeNull();
     });
   });
 });

@@ -84,7 +84,8 @@ function MotoristaInicioContent() {
     currentStop,
     nextStop,
     progress,
-    pendingRoutesCount,
+    outrasRotas,
+    preferirRota,
     loading,
     error,
     atualizadoEm,
@@ -264,6 +265,12 @@ function MotoristaInicioContent() {
         router.push('/motorista/historico');
         break;
     }
+  };
+
+  // "Fazer esta primeiro": grava a preferida e recarrega. `void`: a gravação
+  // não lança (só avisa) e a recarga trata a própria falha.
+  const handlePreferirRota = (rotaId: string) => {
+    void preferirRota(rotaId);
   };
 
   // Handler para mudança no checklist pré-rota
@@ -515,7 +522,8 @@ function MotoristaInicioContent() {
             currentStop={currentStop}
             nextStop={nextStop}
             location={location}
-            pendingRoutesCount={pendingRoutesCount}
+            outrasRotas={outrasRotas}
+            onPreferirRota={handlePreferirRota}
             onSwipeLeft={handleSkipStop}
             onSwipeRight={handleCompleteStop}
             onPress={handleMainAction}
