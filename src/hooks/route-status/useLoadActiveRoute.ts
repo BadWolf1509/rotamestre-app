@@ -26,16 +26,26 @@
  * que ele foi lido do banco, e a busca segue por trás; se ela falha, o
  * retrato fica com o erro ("Sem conexão — dados de HH:MM"). Busca que
  * responde sempre vence e regrava, inclusive "sem rota".
+ *
+ * Fila de rotas (12/2026): o motorista pode ter várias rotas abertas, até de
+ * lojas diferentes. A do cartão sai de `selecionarRota`
+ * (`src/lib/motorista/selecaoDaRota.ts`), que respeita a preferida
+ * ("Fazer esta primeiro", `rotaPreferida.ts`); as demais vão resumidas em
+ * `outrasRotas`, com as paradas de todas numa consulta só. A preferida é
+ * apagada quando uma resposta APLICADA do banco mostra que ela saiu das
+ * pendentes — nunca por falha nem pelo retrato guardado.
  */
 
 import { useCallback, useRef, useState } from 'react';
 
 import { buildRouteData } from '@/context/route-status/calculations';
 import type {
+  OutraRota,
   ParadaData,
   RotaQueryRow,
   RouteData,
 } from '@/context/route-status/types';
+import { getTodayISO } from '@/lib/dateUtils';
 import { logarFalha } from '@/lib/logarFalha';
 import {
   sobreporAcoesPendentes,
@@ -46,6 +56,11 @@ import {
   gravarRotaGuardada,
   lerRotaGuardada,
 } from '@/lib/motorista/rotaGuardada';
+import {
+  gravarRotaPreferida,
+  lerRotaPreferida,
+} from '@/lib/motorista/rotaPreferida';
+import { selecionarRota } from '@/lib/motorista/selecaoDaRota';
 import { semRedeConfirmada } from '@/lib/semRede';
 import { supabase } from '@/lib/supabase';
 
@@ -68,6 +83,8 @@ export interface EstadoDaRotaAtiva {
   route: RouteData | null;
   paradas: ParadaData[];
   pendingRoutesCount: number;
+  /** As outras rotas abertas do motorista (fora a do cartão), resumidas. */
+  outrasRotas: OutraRota[];
   /** Verdadeiro só até a primeira carga terminar (com sucesso ou erro). */
   loading: boolean;
   /** Erro da última recarga; os dados na tela são os de `atualizadoEm`. */
@@ -82,6 +99,11 @@ export interface EstadoDaRotaAtiva {
    */
   confirmadoPeloBanco: boolean;
   loadActiveRoute: (opcoes?: OpcoesCargaDaRota) => Promise<void>;
+  /**
+   * "Fazer esta primeiro": grava a preferida e recarrega. Não inicia nada —
+   * iniciar continua só pelo `startRoute`, sobre a rota do cartão.
+   */
+  preferirRota: (rotaId: string) => Promise<void>;
   /**
    * Ações de parada que já subiram (a fila esvaziou) entram no estado base
    * (memória e retrato guardado), até uma carga fresca trazer o banco.
@@ -112,7 +134,20 @@ type Snapshot = {
   route: RouteData | null;
   paradas: ParadaData[];
   pendingRoutesCount: number;
+  outrasRotas: OutraRota[];
 };
+
+type Busca = {
+  snapshot: Snapshot;
+  /**
+   * Preferida lida para esta busca que o banco mostrou fora das pendentes
+   * (iniciada, concluída, cancelada, expirada). Quem aplica a resposta a
+   * apaga; resposta descartada (chamada antiga) não apaga nada.
+   */
+  preferidaSaiuDasAbertas: string | null;
+};
+
+type ParadaDeOutraRota = { rota_id: string; endereco: string; ordem: number };
 
 /** Paradas que não mudaram (mesmo id e updated_at) mantêm o objeto anterior. */
 function preservarIdentidade(
@@ -155,33 +190,117 @@ async function buscarParadas(rotaId: string): Promise<ParadaData[]> {
   return (data ?? []) as ParadaData[];
 }
 
+/**
+ * Resumo das outras rotas com UMA consulta a `paradas` para todas: só reais
+ * (`is_checkpoint` nulo ou verdadeiro) e pendentes. Lança em erro (regra 2:
+ * nada é aplicado pela metade).
+ */
+async function resumirOutrasRotas(
+  outras: RotaQueryRow[],
+): Promise<OutraRota[]> {
+  if (outras.length === 0) return [];
+  const { data, error } = await supabase
+    .from('paradas')
+    .select('rota_id, endereco, ordem')
+    .in(
+      'rota_id',
+      outras.map((r) => r.id),
+    )
+    .eq('status', 'pendente')
+    .or('is_checkpoint.is.null,is_checkpoint.eq.true')
+    .order('ordem');
+  if (error) throw comoErro(error);
+
+  const porRota = new Map<
+    string,
+    { total: number; primeira: ParadaDeOutraRota | null }
+  >();
+  for (const parada of (data ?? []) as ParadaDeOutraRota[]) {
+    const atual = porRota.get(parada.rota_id) ?? { total: 0, primeira: null };
+    atual.total += 1;
+    if (atual.primeira === null || parada.ordem < atual.primeira.ordem) {
+      atual.primeira = parada;
+    }
+    porRota.set(parada.rota_id, atual);
+  }
+
+  return outras.map((rota) => {
+    const resumo = porRota.get(rota.id);
+    return {
+      id: rota.id,
+      unidade_nome: buildRouteData(rota).unidade_nome,
+      data: rota.data,
+      status: rota.status === 'em_andamento' ? 'em_andamento' : 'pendente',
+      created_at: rota.created_at,
+      totalParadas: resumo?.total ?? 0,
+      primeiraParada: resumo?.primeira?.endereco ?? null,
+    };
+  });
+}
+
+/** Mesmo conteúdo: mantém a lista anterior (não dispara efeitos à toa). */
+function mesmasOutrasRotas(a: OutraRota[], b: OutraRota[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((x, i) => {
+      const y = b[i];
+      return (
+        x.id === y.id &&
+        x.unidade_nome === y.unidade_nome &&
+        x.data === y.data &&
+        x.status === y.status &&
+        x.created_at === y.created_at &&
+        x.totalParadas === y.totalParadas &&
+        x.primeiraParada === y.primeiraParada
+      );
+    })
+  );
+}
+
 /** Consulta o banco. Lança em erro; devolve `route: null` só sem linhas. */
-async function buscarSnapshot(motoristaId: string): Promise<Snapshot> {
-  const { data: rotasAtivas, error: errorAtivas } = await supabase
-    .from('rotas')
-    .select(CAMPOS_DA_ROTA)
-    .eq('motorista_id', motoristaId)
-    .in('status', ['pendente', 'em_andamento'])
-    .order('data', { ascending: true })
-    .order('created_at', { ascending: true })
-    .limit(10);
+async function buscarSnapshot(motoristaId: string): Promise<Busca> {
+  const [{ data: rotasAtivas, error: errorAtivas }, preferidaId] =
+    await Promise.all([
+      supabase
+        .from('rotas')
+        .select(CAMPOS_DA_ROTA)
+        .eq('motorista_id', motoristaId)
+        .in('status', ['pendente', 'em_andamento'])
+        .order('data', { ascending: true })
+        .order('created_at', { ascending: true })
+        .limit(10),
+      lerRotaPreferida(motoristaId),
+    ]);
 
   if (errorAtivas) throw comoErro(errorAtivas);
 
   const ativas = (rotasAtivas ?? []) as RotaQueryRow[];
-  if (ativas.length > 0) {
-    const emAndamento = ativas.find((r) => r.status === 'em_andamento');
-    const pendentes = ativas.filter((r) => r.status === 'pendente');
-    const selecionada = emAndamento || pendentes[0];
-    const outrasPendentes = emAndamento
-      ? pendentes.length
-      : Math.max(0, pendentes.length - 1);
+  const preferidaSaiuDasAbertas =
+    preferidaId !== null &&
+    !ativas.some((r) => r.id === preferidaId && r.status === 'pendente')
+      ? preferidaId
+      : null;
 
-    const paradas = await buscarParadas(selecionada.id);
+  if (ativas.length > 0) {
+    const { selecionada, outras, outrasPendentes } = selecionarRota(
+      ativas,
+      preferidaId,
+      getTodayISO(),
+    );
+
+    // As duas consultas saem juntas; a da selecionada primeiro.
+    const [paradas, outrasRotas] = await Promise.all([
+      buscarParadas(selecionada.id),
+      resumirOutrasRotas(outras),
+    ]);
     return {
-      route: buildRouteData(selecionada),
-      paradas,
-      pendingRoutesCount: outrasPendentes,
+      snapshot: {
+        route: buildRouteData(selecionada),
+        paradas,
+        pendingRoutesCount: outrasPendentes,
+        outrasRotas,
+      },
+      preferidaSaiuDasAbertas,
     };
   }
 
@@ -203,13 +322,25 @@ async function buscarSnapshot(motoristaId: string): Promise<Snapshot> {
     const concluida = rotaConcluida as RotaQueryRow;
     const paradas = await buscarParadas(concluida.id);
     return {
-      route: buildRouteData(concluida),
-      paradas,
-      pendingRoutesCount: 0,
+      snapshot: {
+        route: buildRouteData(concluida),
+        paradas,
+        pendingRoutesCount: 0,
+        outrasRotas: [],
+      },
+      preferidaSaiuDasAbertas,
     };
   }
 
-  return { route: null, paradas: [], pendingRoutesCount: 0 };
+  return {
+    snapshot: {
+      route: null,
+      paradas: [],
+      pendingRoutesCount: 0,
+      outrasRotas: [],
+    },
+    preferidaSaiuDasAbertas,
+  };
 }
 
 export function useLoadActiveRoute({
@@ -219,6 +350,7 @@ export function useLoadActiveRoute({
   const [route, setRoute] = useState<RouteData | null>(null);
   const [paradas, setParadas] = useState<ParadaData[]>([]);
   const [pendingRoutesCount, setPendingRoutesCount] = useState(0);
+  const [outrasRotas, setOutrasRotas] = useState<OutraRota[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [atualizadoEm, setAtualizadoEm] = useState<number | null>(null);
@@ -242,6 +374,7 @@ export function useLoadActiveRoute({
           setRoute(null);
           setParadas([]);
           setPendingRoutesCount(0);
+          setOutrasRotas([]);
           setError(null);
           setAtualizadoEm(null);
           setConfirmadoPeloBanco(false);
@@ -282,6 +415,7 @@ export function useLoadActiveRoute({
             setRoute(guardado.route);
             setParadas(guardado.paradas);
             setPendingRoutesCount(guardado.pendingRoutesCount);
+            setOutrasRotas(guardado.outrasRotas ?? []);
             setAtualizadoEm(guardado.guardadoEm);
             setConfirmadoPeloBanco(false);
             setLoading(false);
@@ -291,7 +425,8 @@ export function useLoadActiveRoute({
         if (await semRedeConfirmada({ ignorarQuedaObservada })) {
           throw new Error(SEM_REDE);
         }
-        const snapshot = await buscarSnapshot(motoristaId);
+        const { snapshot, preferidaSaiuDasAbertas } =
+          await buscarSnapshot(motoristaId);
         if (chamada !== ultimaChamadaRef.current) return;
 
         const agora = Date.now();
@@ -303,6 +438,11 @@ export function useLoadActiveRoute({
           preservarIdentidade(anteriores, snapshot.paradas),
         );
         setPendingRoutesCount(snapshot.pendingRoutesCount);
+        setOutrasRotas((anteriores) =>
+          mesmasOutrasRotas(anteriores, snapshot.outrasRotas)
+            ? anteriores
+            : snapshot.outrasRotas,
+        );
         setError(null);
         setAtualizadoEm(agora);
         setConfirmadoPeloBanco(true);
@@ -311,6 +451,11 @@ export function useLoadActiveRoute({
           ...snapshot,
           guardadoEm: agora,
         });
+        // A preferida só serve para escolher a próxima a iniciar: saiu das
+        // pendentes nesta resposta aplicada, sai do aparelho. Não lança.
+        if (preferidaSaiuDasAbertas !== null) {
+          void gravarRotaPreferida(motoristaId, null);
+        }
       } catch (erro) {
         if (chamada !== ultimaChamadaRef.current) return;
         // Crítico, mas com fallback: o estado anterior fica na tela, marcado
@@ -336,6 +481,7 @@ export function useLoadActiveRoute({
                 : [],
           );
           setPendingRoutesCount(guardado?.pendingRoutesCount ?? 0);
+          setOutrasRotas(guardado?.outrasRotas ?? []);
           setAtualizadoEm(guardado?.guardadoEm ?? null);
           setConfirmadoPeloBanco(false);
         }
@@ -361,15 +507,30 @@ export function useLoadActiveRoute({
     [motoristaId],
   );
 
+  const preferirRota = useCallback(
+    async (rotaId: string) => {
+      if (!motoristaId) return;
+      // Invalida já a carga em voo: ela leu a preferida ANTERIOR e, se
+      // aplicada depois desta gravação, apagaria a nova como "saiu das
+      // abertas". A recarga logo abaixo é que aplica.
+      ++ultimaChamadaRef.current;
+      await gravarRotaPreferida(motoristaId, rotaId);
+      await loadActiveRoute({ pedidoDoUsuario: true });
+    },
+    [motoristaId, loadActiveRoute],
+  );
+
   return {
     route,
     paradas,
     pendingRoutesCount,
+    outrasRotas,
     loading,
     error,
     atualizadoEm,
     confirmadoPeloBanco,
     loadActiveRoute,
+    preferirRota,
     aplicarAcoesEnviadas,
   };
 }

@@ -55,6 +55,22 @@ export interface ParadaData {
   updated_at?: string;
 }
 
+/**
+ * Resumo de uma rota aberta do motorista que NÃO é a do cartão (pode ser de
+ * outra loja). Contagem e 1ª parada consideram só paradas reais pendentes.
+ */
+export interface OutraRota {
+  id: string;
+  unidade_nome: string;
+  /** Coluna `date` (texto AAAA-MM-DD); nula conta como hoje na preferência. */
+  data: string | null;
+  status: 'pendente' | 'em_andamento';
+  created_at: string;
+  totalParadas: number;
+  /** Endereço da parada pendente de menor `ordem`; null sem nenhuma. */
+  primeiraParada: string | null;
+}
+
 /** Dados retornados pela query de rotas do Supabase */
 export interface RotaQueryRow {
   id: string;
