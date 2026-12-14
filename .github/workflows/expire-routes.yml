@@ -13,13 +13,18 @@ name: Route Reminders and Expiration
 # O corpo da resposta das funções NÃO vai ao log: o repositório é público e o
 # log de Actions é legível por qualquer pessoa. Os jobs imprimem só contadores
 # (jq) e, em erro, o HTTP e o campo `error`. Sucesso = HTTP 200 E success == true.
+#
+# DESDE A MIGRATION 94 (14/12/2026) o horário é do pg_cron, no próprio banco:
+# lembrete 16:00, aviso final 20:00 e expiração 22:00 (jobs rotamestre-*). Em
+# dezembro este cron chegava com 14–15 h de atraso, e a janela da Migration 83
+# descartava o lembrete: nenhum saiu de 09/11 a 14/12. O lembrete e o aviso
+# final saíram daqui (atrasados, não serviam para nada). Fica a expiração, que
+# tolera atraso e serve de reserva — e de VIGIA: a Edge Function expire-routes
+# confere `saude_agendador()` e responde 500 se um job do banco parou, e o job
+# `avisar-falha` abre a issue `agendador-falhou`.
 
 on:
   schedule:
-    # Lembrete às 16:00 Brasília (19:00 UTC) - Segunda a Sexta
-    - cron: '0 19 * * 1-5'
-    # Aviso FINAL às 20:00 Brasília (23:00 UTC) - Segunda a Sexta - 2h antes da expiração
-    - cron: '0 23 * * 1-5'
     # Expiração às 22:00 Brasília (01:00 UTC do dia seguinte) - Segunda a Sexta
     # Segunda 22:00 BRT = Terça 01:00 UTC, então 2-6 (Terça a Sábado)
     - cron: '0 1 * * 2-6'
@@ -28,11 +33,9 @@ on:
       action:
         description: 'Action to run'
         required: true
-        default: 'remind'
+        default: 'expire'
         type: choice
         options:
-          - remind
-          - final-warning
           - expire
 
 # Dois disparos do mesmo tipo (agendado + manual) não rodam ao mesmo tempo:
@@ -47,46 +50,6 @@ permissions:
   contents: read
 
 jobs:
-  # Job para lembrete das 16:00 (19:00 UTC)
-  remind-routes:
-    name: Remind Pending Routes (16:00 BRT)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    if: github.event.schedule == '0 19 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'remind')
-
-    steps:
-      - name: Checkout (só os scripts)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: scripts
-          persist-credentials: false
-
-      - name: Chamar a Edge Function remind-routes
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          scripts/chamar-edge.sh remind-routes '{routes_found, reminders_sent}'
-
-  # Job para aviso FINAL às 20:00 (23:00 UTC) - 2h antes da expiração
-  final-warning-routes:
-    name: Final Warning - Routes Expiring Soon (20:00 BRT)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    if: github.event.schedule == '0 23 * * 1-5' || (github.event_name == 'workflow_dispatch' && github.event.inputs.action == 'final-warning')
-
-    steps:
-      - name: Checkout (só os scripts)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: scripts
-          persist-credentials: false
-
-      - name: Chamar a Edge Function remind-routes
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-        run: |
-          scripts/chamar-edge.sh remind-routes '{routes_found, reminders_sent}' '{"urgency": "final"}'
-
   # Job para expiração das 22:00 (01:00 UTC)
   expire-routes:
     name: Expire Pending Routes (22:00 BRT)
@@ -110,14 +73,15 @@ jobs:
   # Cron que falha em silêncio é lembrete/expiração que não aconteceu: o job
   # vermelho fica numa aba que ninguém abre. Este passo transforma a falha em
   # issue (label `agendador-falhou`), comenta nas repetições e fecha quando o
-  # job volta a passar. Roda sempre; só um dos três jobs acima executa por
-  # disparo, os outros chegam como `skipped`. O texto da issue leva só nome do
-  # job, link da execução e horário (repositório público).
+  # job volta a passar. Roda sempre. Desde a Migration 94 também cobre os jobs
+  # do pg_cron: a expire-routes responde 500 quando `saude_agendador()` acusa
+  # problema. O texto da issue leva só nome do job, link da execução e horário
+  # (repositório público).
   avisar-falha:
     name: Avisar falha do agendador
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [remind-routes, final-warning-routes, expire-routes]
+    needs: [expire-routes]
     if: always()
     # Sobrescreve o topo: o job precisa ler o repositório (checkout) e escrever issues.
     permissions:
@@ -137,6 +101,4 @@ jobs:
         run: |
           node scripts/lib/avisar-falha-agendada.js \
             "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            "Remind Pending Routes (16:00 BRT)=${{ needs.remind-routes.result }}" \
-            "Final Warning - Routes Expiring Soon (20:00 BRT)=${{ needs.final-warning-routes.result }}" \
             "Expire Pending Routes (22:00 BRT)=${{ needs.expire-routes.result }}"
