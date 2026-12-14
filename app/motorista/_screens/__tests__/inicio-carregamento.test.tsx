@@ -60,6 +60,8 @@ jest.mock('@/context/RouteStatusContext', () => ({
     nextStop: null,
     progress: { completed: 0, total: 1, percentage: 0 },
     pendingRoutesCount: 0,
+    outrasRotas: [],
+    preferirRota: jest.fn(),
     loading: mockCtx.loading,
     error: mockCtx.error,
     atualizadoEm: mockCtx.atualizadoEm,

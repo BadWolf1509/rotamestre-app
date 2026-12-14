@@ -100,6 +100,10 @@ export interface RouteStatusContextData {
   };
   /** Quantidade de outras rotas pendentes (além da atual) */
   pendingRoutesCount: number;
+  /** Outras rotas abertas do motorista (podem ser de outra loja), para ele escolher a próxima. */
+  outrasRotas: OutraRota[];
+  /** Marca a rota como a preferida do motorista e recarrega a ativa. */
+  preferirRota: (rotaId: string) => Promise<void>;
   /** Só na carga inicial; recargas são silenciosas. */
   loading: boolean;
   /**

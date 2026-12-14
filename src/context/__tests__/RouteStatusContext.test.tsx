@@ -80,6 +80,8 @@ jest.mock('@/lib/supabase', () => {
       }),
       in: jest.fn(() => methods),
       gte: jest.fn(() => methods),
+      // Resumo das outras rotas filtra checkpoints com `.or(...)`.
+      or: jest.fn(() => methods),
       order: jest.fn(() => methods),
       limit: jest.fn(() => methods),
       single: jest.fn(() => Promise.resolve({ data: null, error: null })),
@@ -2391,5 +2393,42 @@ describe('RouteStatusContext identidade do valor', () => {
     );
 
     expect(valores.at(-1)).toBe(valores.at(-2));
+  });
+
+  describe('Outras rotas e preferência', () => {
+    it('expõe outrasRotas e preferirRota com identidade estável entre renders sem mudança', async () => {
+      const capturas: {
+        outrasRotas: unknown;
+        preferirRota: unknown;
+      }[] = [];
+      function Espiao() {
+        const { outrasRotas, preferirRota, loading } = useRouteStatus();
+        capturas.push({ outrasRotas, preferirRota });
+        return <Text testID="espiao-loading">{String(loading)}</Text>;
+      }
+
+      const { getByTestId, rerender } = render(
+        <RouteStatusProvider>
+          <Espiao />
+        </RouteStatusProvider>,
+      );
+      await waitFor(() => {
+        expect(getByTestId('espiao-loading').props.children).toBe('false');
+      });
+
+      const ultima = capturas.at(-1)!;
+      expect(Array.isArray(ultima.outrasRotas)).toBe(true);
+      expect(ultima.outrasRotas).toEqual([]);
+      expect(typeof ultima.preferirRota).toBe('function');
+
+      rerender(
+        <RouteStatusProvider>
+          <Espiao />
+        </RouteStatusProvider>,
+      );
+      const depois = capturas.at(-1)!;
+      expect(depois.outrasRotas).toBe(ultima.outrasRotas);
+      expect(depois.preferirRota).toBe(ultima.preferirRota);
+    });
   });
 });
