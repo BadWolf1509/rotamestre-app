@@ -4119,7 +4119,7 @@ desfeita pelo RAISE). Rollback colável restaura o autor = motorista.
 
 ### ⏳ Migration 94: aviso de rota em outra loja e uma rota em andamento por motorista
 
-**Arquivo:** `20261214210000_rota_em_outra_loja_e_trava_inicio.sql` · **⏳ não aplicada.** **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Sonda a medir de novo pelo controlador após a correção (caso 8).**
+**Arquivo:** `20261214210000_rota_em_outra_loja_e_trava_inicio.sql` · **⏳ não aplicada.** **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
 
 **Por quê.** Um motorista com vínculo em duas lojas pode receber, no mesmo dia,
 rotas das duas, e a gestora de uma não vê as rotas da outra: o serviço pode se
