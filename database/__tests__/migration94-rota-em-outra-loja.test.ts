@@ -119,13 +119,28 @@ describe('Migration 94: rota em outra loja e trava do início', () => {
     );
   });
 
+  it('iniciar_rota serializa os inícios do motorista antes da trava', () => {
+    const lock =
+      "PERFORM pg_advisory_xact_lock(hashtextextended('iniciar_rota:' || auth.uid()::text, 0));";
+    const iLock = corpoIniciar.indexOf(lock);
+    const iTrava = corpoIniciar.indexOf(
+      "IF v_status = 'pendente' AND EXISTS (",
+    );
+    expect(iLock).toBeGreaterThan(-1);
+    expect(iTrava).toBeGreaterThan(-1);
+    expect(iLock).toBeLessThan(iTrava);
+    expect(rollback).not.toContain('pg_advisory_xact_lock');
+  });
+
   it('iniciar_rota não ganha retorno novo (o app publicado leria como iniciada)', () => {
-    const retornos = [...corpoIniciar.matchAll(/RETURN '([a-z_]+)';/g)].map(
-      (x) => x[1],
-    );
-    expect([...new Set(retornos)].sort()).toEqual(
-      ['iniciada', 'ja_iniciada', 'sem_permissao', 'situacao_mudou'].sort(),
-    );
+    // Todo RETURN do corpo tem de ser um dos quatro literais conhecidos.
+    const todos = corpoIniciar.match(/\bRETURN\b/g) ?? [];
+    const permitidos =
+      corpoIniciar.match(
+        /\bRETURN '(sem_permissao|situacao_mudou|ja_iniciada|iniciada)';/g,
+      ) ?? [];
+    expect(todos.length).toBeGreaterThan(0);
+    expect(permitidos.length).toBe(todos.length);
     expect(executavel).toContain(
       'REVOKE ALL ON FUNCTION public.iniciar_rota(uuid) FROM PUBLIC, anon;',
     );

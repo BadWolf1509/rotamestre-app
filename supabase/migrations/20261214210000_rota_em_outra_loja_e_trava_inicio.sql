@@ -124,6 +124,8 @@ BEGIN
   -- andamento (em qualquer loja) recusa o início desta, sem mexer em nada.
   -- 'situacao_mudou' porque o app publicado lê qualquer outro texto como
   -- "iniciada"; com ele, recarrega e mostra a rota em andamento.
+  -- Serializa os inícios do motorista: em READ COMMITTED, dois inícios simultâneos de rotas diferentes passariam os dois pelo EXISTS.
+  PERFORM pg_advisory_xact_lock(hashtextextended('iniciar_rota:' || auth.uid()::text, 0));
   IF v_status = 'pendente' AND EXISTS (
     SELECT 1 FROM public.rotas o
      WHERE o.motorista_id = auth.uid()

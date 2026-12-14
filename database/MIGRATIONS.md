@@ -4149,6 +4149,11 @@ uuid[], p_data date) RETURNS TABLE (motorista_id uuid, rotas_abertas int)`
   como recusa e leria qualquer outro texto como "iniciada". Medido em
   14/12/2026: nenhuma sobreposição de rotas em andamento do mesmo motorista em
   90 dias, então quem trabalha normalmente não percebe a regra.
+- Antes da regra, `iniciar_rota` pega um `pg_advisory_xact_lock` por motorista
+  (`hashtextextended('iniciar_rota:' || auth.uid()::text, 0)`): em READ
+  COMMITTED, dois inícios simultâneos de rotas diferentes do mesmo motorista
+  passariam os dois pelo teste; com o lock, o segundo espera o primeiro terminar
+  e já vê a rota em andamento.
 
 **Alternativas.** RPC DEFINER que devolve só a contagem (escolhida) × abrir a
 RLS de `rotas` para a gestora ler as rotas do motorista na outra loja (mostraria
@@ -4165,6 +4170,11 @@ transacional `database/sondas/20261214210000_sonda_migration94.sql` (7 casos,
 desfeita pelo RAISE; sem a migration, saem FALHOU todos os casos). Rollback
 colável apaga a RPC e restaura o corpo e o COMMENT da Migration 88 em
 `iniciar_rota`.
+
+A sonda da Migration 88 (`database/sondas/20261108123000_sonda_migration88.sql`)
+descreve o estado anterior à M94: depois dela, os casos 1 e 6 daquela sonda
+passam a receber `situacao_mudou`, porque o cenário tem outra rota em andamento
+do mesmo motorista. É o esperado.
 
 ---
 
