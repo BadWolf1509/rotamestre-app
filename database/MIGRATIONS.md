@@ -4074,6 +4074,49 @@ de remover `foto_de_rota_da_minha_loja`.
 
 ---
 
+### ✅ Migration 93: o log de troca de status da rota grava quem fez a ação
+
+**Arquivo:** `20261214190000_auditoria_autor_status_rota.sql` · **✅ aplicada em 14/12/2026** pelo MCP (`apply_migration`), com a versão em `supabase_migrations.schema_migrations` alinhada a `20261214190000` (`UPDATE ... RETURNING`). **Sonda medida:** sem a migration, 2 OK | 3 FALHOU (caso 1 com "autor motorista", 4 e 5); com o corpo na mesma transação (desfeita), 5/5 OK; depois de aplicada, 5/5 OK, sem resíduo da sonda. Revisão `rls-policy-reviewer`: APPROVE.
+
+**Por quê.** O gatilho `log_rota_status` (`log_rota_status_change`) gravava
+`logs.usuario_id = NEW.motorista_id` em toda troca de status. Cancelamento e
+reativação feitos pelo gestor ficavam no histórico como se fossem do motorista.
+Caso real em 14/12/2026: a rota `1775f475-...` (WJX LOCACOES LTDA) foi cancelada
+pela gestora da loja (o log de acesso da API mostra a conta dela chamando
+`cancelar_rota`), e o log `rota_cancelada` ficou no nome do motorista. Só o
+cruzamento com os logs HTTP, que não ficam guardados, revelou o autor.
+
+**O que faz.** Recria `public.log_rota_status_change()` (DEFINER,
+`search_path = ''`, dona `postgres`, sem EXECUTE para PUBLIC/anon/authenticated):
+
+- autor = `auth.uid()` quando há sessão **e** a pessoa tem linha em `usuarios`
+  (`logs.usuario_id` tem FK para `usuarios`; um usuário do Auth sem perfil, como
+  um admin do painel, faria o UPDATE da rota falhar);
+- sem sessão (expiração automática, chave secreta) ou sem perfil, segue o
+  motorista da rota, como antes;
+- `detalhes.alterado_por` = `auth.uid()` cru (null = sem sessão, isto é, sistema).
+
+Eventos, gatilho e deduplicação de 5 s não mudam; quando o motorista muda o
+status, o autor é o mesmo de antes. Logs antigos não são corrigidos (o autor
+real não está gravado em lugar nenhum).
+
+**Efeito colateral.** A policy `logs_select` deixa cada um ler os logs com
+`usuario_id = auth.uid()`; o log de cancelamento feito pelo gestor deixa de ser
+legível pelo motorista por esse ramo. Nenhuma tela do motorista lê `logs`.
+
+**Alternativas.** `usuario_id = auth.uid()` com fallback para o motorista
+(escolhida) × `usuario_id` nulo quando é o sistema (mudaria a visibilidade dos
+logs de expiração para o motorista pela RLS, sem ganho) × coluna nova
+`autor_id` (migração de schema e de consumidores para um dado que cabe no campo
+existente).
+
+**Verificação.** Guarda estática
+`database/__tests__/migration93-auditoria-autor-status-rota.test.ts`; sonda
+transacional `database/sondas/20261214190000_sonda_migration93.sql` (5 casos,
+desfeita pelo RAISE). Rollback colável restaura o autor = motorista.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de
