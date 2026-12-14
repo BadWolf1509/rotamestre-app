@@ -4091,7 +4091,7 @@ cruzamento com os logs HTTP, que não ficam guardados, revelou o autor.
 
 - autor = `auth.uid()` quando há sessão **e** a pessoa tem linha em `usuarios`
   (`logs.usuario_id` tem FK para `usuarios`; um usuário do Auth sem perfil, como
-  um admin do painel, faria o UPDATE da rota falhar);
+  um admin do painel, faria o UPDATE da rota ser recusado);
 - sem sessão (expiração automática, chave secreta) ou sem perfil, segue o
   motorista da rota, como antes;
 - `detalhes.alterado_por` = `auth.uid()` cru (null = sem sessão, isto é, sistema).
