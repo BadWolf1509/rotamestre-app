@@ -57,6 +57,7 @@ import {
   lerRotaGuardada,
 } from '@/lib/motorista/rotaGuardada';
 import {
+  apagarRotaPreferidaSeFor,
   gravarRotaPreferida,
   lerRotaPreferida,
 } from '@/lib/motorista/rotaPreferida';
@@ -194,6 +195,10 @@ async function buscarParadas(rotaId: string): Promise<ParadaData[]> {
  * Resumo das outras rotas com UMA consulta a `paradas` para todas: só reais
  * (`is_checkpoint` nulo ou verdadeiro) e pendentes. Lança em erro (regra 2:
  * nada é aplicado pela metade).
+ *
+ * Teto: o PostgREST corta a resposta no `max_rows` do projeto (1000 no
+ * padrão do Supabase), sem erro. São até 9 rotas; passando do teto, as
+ * contagens sairiam menores, nunca uma falha.
  */
 async function resumirOutrasRotas(
   outras: RotaQueryRow[],
@@ -275,6 +280,8 @@ async function buscarSnapshot(motoristaId: string): Promise<Busca> {
   if (errorAtivas) throw comoErro(errorAtivas);
 
   const ativas = (rotasAtivas ?? []) as RotaQueryRow[];
+  // Limitação do `.limit(10)`: uma preferida além das 10 primeiras (por data,
+  // depois created_at) não vem na resposta e é tratada como fora das abertas.
   const preferidaSaiuDasAbertas =
     preferidaId !== null &&
     !ativas.some((r) => r.id === preferidaId && r.status === 'pendente')
@@ -452,9 +459,10 @@ export function useLoadActiveRoute({
           guardadoEm: agora,
         });
         // A preferida só serve para escolher a próxima a iniciar: saiu das
-        // pendentes nesta resposta aplicada, sai do aparelho. Não lança.
+        // pendentes nesta resposta aplicada, sai do aparelho — se o registro
+        // ainda for ela (uma escolha nova feita no meio fica). Não lança.
         if (preferidaSaiuDasAbertas !== null) {
-          void gravarRotaPreferida(motoristaId, null);
+          void apagarRotaPreferidaSeFor(motoristaId, preferidaSaiuDasAbertas);
         }
       } catch (erro) {
         if (chamada !== ultimaChamadaRef.current) return;

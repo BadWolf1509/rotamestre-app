@@ -934,7 +934,7 @@ describe('useLoadActiveRoute: outras rotas e rota preferida', () => {
     expect(hook.result.current.outrasRotas).toEqual([]);
   });
 
-  it('falha na consulta das outras não aplica nada (rota e paradas juntas)', async () => {
+  it('falha na consulta das outras não aplica nada: rota, paradas e outrasRotas anteriores ficam', async () => {
     enfileirar('rotas', {
       data: [
         rotaDe('r1', 'em_andamento', 'Loja A'),
@@ -942,14 +942,115 @@ describe('useLoadActiveRoute: outras rotas e rota preferida', () => {
       ],
       error: null,
     });
-    enfileirar('paradas', { data: [parada('p1')], error: null });
-    enfileirar('paradas', { data: null, error: { message: 'timeout' } });
-
+    enfileirar('paradas', {
+      data: [parada('p1'), parada('p2')],
+      error: null,
+    });
+    enfileirar('paradas', { data: [paradaDe('r2', 'Rua B1', 1)], error: null });
     const hook = montar();
     await carregar(hook);
+    const outrasAntes = hook.result.current.outrasRotas;
+    expect(outrasAntes.map((o) => o.id)).toEqual(['r2']);
 
-    expect(hook.result.current.route).toBeNull();
+    // Recarga com rota e paradas novas, mas a consulta das outras falha.
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r9', 'em_andamento', 'Loja A'),
+        rotaDe('r3', 'pendente', 'Loja C'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p9')], error: null });
+    enfileirar('paradas', { data: null, error: { message: 'timeout' } });
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r1');
+    expect(hook.result.current.paradas.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(hook.result.current.outrasRotas).toBe(outrasAntes);
     expect(hook.result.current.error).not.toBeNull();
+  });
+
+  it('preferirRota: carga em voo com a preferida antiga não aplica nem apaga a nova', async () => {
+    // Gravação da preferida segurada, para a resposta velha chegar no meio.
+    let soltarGravacao!: () => void;
+    const gravacaoSegura = new Promise<void>((r) => {
+      soltarGravacao = r;
+    });
+    let segurar = false;
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(
+      async (k: string, v: string) => {
+        if (segurar && k === '@rotamestre:rota_preferida') {
+          await gravacaoSegura;
+        }
+        memoria.set(k, v);
+      },
+    );
+
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'pendente', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    const hook = montar();
+    await carregar(hook);
+    await gravarRotaPreferida('m1', 'r1');
+
+    // Carga em voo: leu a preferida r1 e espera o banco.
+    const lenta = deferido();
+    enfileirar('rotas', lenta.promise);
+    let velha!: Promise<void>;
+    await act(async () => {
+      velha = hook.result.current.loadActiveRoute();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+
+    // O motorista escolhe r2; a gravação fica presa.
+    segurar = true;
+    let escolha!: Promise<void>;
+    await act(async () => {
+      escolha = hook.result.current.preferirRota('r2');
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+
+    // Chega a resposta velha: r1 saiu das pendentes, r3 (mais antiga) entra.
+    enfileirar('paradas', { data: [parada('p3')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    await act(async () => {
+      lenta.resolve({
+        data: [
+          rotaDe('r3', 'pendente', 'Loja C', '2026-10-21'),
+          rotaDe('r2', 'pendente', 'Loja B'),
+        ],
+        error: null,
+      });
+      await velha;
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+    expect(hook.result.current.route?.id).toBe('r1');
+
+    // A gravação termina e a recarga da escolha aplica.
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r3', 'pendente', 'Loja C', '2026-10-21'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p2')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    await act(async () => {
+      soltarGravacao();
+      await escolha;
+    });
+
+    expect(hook.result.current.route?.id).toBe('r2');
+    await waitFor(async () => {
+      expect(await lerRotaPreferida('m1')).toBe('r2');
+    });
   });
 
   it('preferida pendente (data <= hoje) é a selecionada', async () => {
