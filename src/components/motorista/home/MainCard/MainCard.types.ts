@@ -54,7 +54,7 @@ export interface MainCardProps {
   /** As outras rotas do motorista, mostradas abaixo da rota da vez. */
   outrasRotas?: OutraRota[];
   /** "Fazer esta primeiro": só oferecido enquanto a rota da vez é pendente. */
-  onPreferirRota?: (rotaId: string) => void;
+  onPreferirRota?: (rotaId: string) => void | Promise<void>;
   onSwipeLeft?: () => void | Promise<void>;
   onSwipeRight?: (fotoUrl?: string) => void | Promise<void>;
   onPress?: () => void | Promise<void>;

@@ -86,6 +86,11 @@ export const styles = StyleSheet.create((theme: Theme) => ({
     marginTop: theme.spacing.md,
     gap: theme.spacing.sm,
   },
+  // Vai sobre o `sectionLabel`: o texto é a frase "Outras rotas" e as
+  // maiúsculas vêm do estilo.
+  sectionLabelMaiusculas: {
+    textTransform: 'uppercase',
+  },
   outrasRotasRodape: {
     paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.lg,

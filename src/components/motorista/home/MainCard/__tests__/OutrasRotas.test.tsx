@@ -2,8 +2,9 @@
  * Testes da seção "Outras rotas" da Início do motorista.
  */
 
-import { fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import type { OutraRota } from '@/context/route-status/types';
 import { formatDateBR } from '@/lib/dateUtils';
@@ -11,6 +12,9 @@ import { formatDateBR } from '@/lib/dateUtils';
 import { OutrasRotas } from '../OutrasRotas';
 
 const HOJE = '2026-12-14';
+
+/** Qualquer data que a linha pudesse mostrar: dd/mm/aaaa ou o '-' de data inválida. */
+const QUALQUER_DATA = /\d{1,2}\/\d{1,2}\/\d{4}|^-$/;
 
 function outraRota(sobrescrever: Partial<OutraRota> = {}): OutraRota {
   return {
@@ -35,10 +39,19 @@ describe('OutrasRotas', () => {
     const { getByText } = render(
       <OutrasRotas rotas={[outraRota()]} hoje={HOJE} />,
     );
-    expect(getByText('OUTRAS ROTAS')).toBeTruthy();
     expect(getByText('Loja Centro')).toBeTruthy();
     expect(getByText('3 paradas')).toBeTruthy();
     expect(getByText('Rua das Flores, 10')).toBeTruthy();
+  });
+
+  it('o cabeçalho é a frase "Outras rotas", exibida em maiúsculas pelo estilo', () => {
+    const { getByText } = render(
+      <OutrasRotas rotas={[outraRota()]} hoje={HOJE} />,
+    );
+    const cabecalho = getByText('Outras rotas');
+    expect(StyleSheet.flatten(cabecalho.props.style).textTransform).toBe(
+      'uppercase',
+    );
   });
 
   it('uma parada sai no singular', () => {
@@ -56,24 +69,28 @@ describe('OutrasRotas', () => {
   });
 
   it('rota de hoje não mostra data', () => {
-    const { queryByText } = render(
+    const { queryByText, queryByTestId } = render(
       <OutrasRotas rotas={[outraRota()]} hoje={HOJE} />,
     );
-    expect(queryByText(formatDateBR(HOJE))).toBeNull();
+    expect(queryByTestId('outra-rota-data-r2')).toBeNull();
+    expect(queryByText(QUALQUER_DATA)).toBeNull();
   });
 
   it('rota sem data (vale como hoje) não mostra data', () => {
-    const { queryByText } = render(
+    const { queryByText, queryByTestId } = render(
       <OutrasRotas rotas={[outraRota({ data: null })]} hoje={HOJE} />,
     );
-    expect(queryByText('-')).toBeNull();
+    expect(queryByTestId('outra-rota-data-r2')).toBeNull();
+    expect(queryByText(QUALQUER_DATA)).toBeNull();
   });
 
   it('rota de outro dia mostra a data formatada por formatDateBR', () => {
-    const { getByText } = render(
+    const { getByTestId } = render(
       <OutrasRotas rotas={[outraRota({ data: '2026-12-16' })]} hoje={HOJE} />,
     );
-    expect(getByText(formatDateBR('2026-12-16'))).toBeTruthy();
+    expect(getByTestId('outra-rota-data-r2').props.children).toBe(
+      formatDateBR('2026-12-16'),
+    );
   });
 
   it('sem onPreferir, nenhum botão', () => {
@@ -83,7 +100,7 @@ describe('OutrasRotas', () => {
     expect(queryByText('Fazer esta primeiro')).toBeNull();
   });
 
-  it('pendente de hoje com onPreferir mostra o botão, e tocar chama onPreferir(id)', () => {
+  it('pendente de hoje com onPreferir mostra o botão, e tocar chama onPreferir(id)', async () => {
     const onPreferir = jest.fn();
     const { getByText } = render(
       <OutrasRotas
@@ -92,8 +109,37 @@ describe('OutrasRotas', () => {
         onPreferir={onPreferir}
       />,
     );
-    fireEvent.press(getByText('Fazer esta primeiro'));
+    await act(async () => {
+      fireEvent.press(getByText('Fazer esta primeiro'));
+    });
     expect(onPreferir).toHaveBeenCalledWith('r9');
+  });
+
+  it('toque duplo: enquanto a escolha está em andamento, só a primeira chama onPreferir', async () => {
+    let concluir: () => void = () => undefined;
+    const onPreferir = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          concluir = resolve;
+        }),
+    );
+    const { getByText } = render(
+      <OutrasRotas
+        rotas={[outraRota({ id: 'r9' })]}
+        hoje={HOJE}
+        onPreferir={onPreferir}
+      />,
+    );
+
+    fireEvent.press(getByText('Fazer esta primeiro'));
+    fireEvent.press(getByText('Fazer esta primeiro'));
+    expect(onPreferir).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      concluir();
+    });
+    fireEvent.press(getByText('Fazer esta primeiro'));
+    expect(onPreferir).toHaveBeenCalledTimes(2);
   });
 
   it('pendente sem data e pendente atrasada também mostram o botão', () => {

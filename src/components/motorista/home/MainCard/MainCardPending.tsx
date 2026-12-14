@@ -24,7 +24,7 @@ interface MainCardPendingProps {
   route: Rota | null;
   paradas: Parada[];
   outrasRotas: OutraRota[];
-  onPreferirRota?: (rotaId: string) => void;
+  onPreferirRota?: (rotaId: string) => void | Promise<void>;
   firstStopDistance: {
     isLoading: boolean;
     distanceKm: string;
@@ -133,15 +133,16 @@ export const MainCardPending = memo(function MainCardPending({
         </View>
       )}
 
-      {/* Checklist Pré-Rota */}
-      <PreRouteChecklist onStatusChange={onChecklistChange} />
-
-      {/* Outras rotas: a rota da vez ainda não começou, então dá para trocar */}
+      {/* Outras rotas: a rota da vez ainda não começou, então dá para trocar.
+          Antes do checklist: o motorista escolhe a rota antes de preenchê-lo. */}
       <OutrasRotas
         rotas={outrasRotas}
         hoje={getTodayISO()}
         onPreferir={onPreferirRota}
       />
+
+      {/* Checklist Pré-Rota */}
+      <PreRouteChecklist onStatusChange={onChecklistChange} />
     </View>
   );
 });

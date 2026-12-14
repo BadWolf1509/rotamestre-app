@@ -8,12 +8,13 @@
  * da vez já iniciada) a lista é só informativa.
  */
 
-import { memo } from 'react';
+import { memo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import type { OutraRota } from '@/context/route-status/types';
 import { Button, Text } from '@/design-system';
 import { formatDateBR } from '@/lib/dateUtils';
+import { logger } from '@/lib/logger';
 import { plural } from '@/lib/plural';
 
 import { styles } from '../MainCard.styles';
@@ -22,7 +23,8 @@ interface OutrasRotasProps {
   rotas: OutraRota[];
   /** Dia de hoje em `AAAA-MM-DD` (`getTodayISO`). */
   hoje: string;
-  onPreferir?: (id: string) => void;
+  /** Pode devolver a promessa da escolha: até ela acabar, novos toques são ignorados. */
+  onPreferir?: (id: string) => void | Promise<void>;
 }
 
 /** Coluna `date`: compara o texto `AAAA-MM-DD`, nunca por `new Date()`. */
@@ -37,11 +39,33 @@ export const OutrasRotas = memo(function OutrasRotas({
   hoje,
   onPreferir,
 }: OutrasRotasProps) {
+  // Toque duplo não pode gravar a escolha duas vezes: a ref barra o segundo
+  // toque no mesmo instante; o estado desabilita o botão (padrão do
+  // MainCardActive).
+  const ocupadoRef = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  const preferir = async (id: string) => {
+    if (!onPreferir || ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    setOcupado(true);
+    try {
+      await onPreferir(id);
+    } catch (error) {
+      // A escolha não ficou gravada; a rota da vez continua a mesma.
+      logger.warn('[OutrasRotas] Falha ao preferir a rota', error);
+    } finally {
+      ocupadoRef.current = false;
+      setOcupado(false);
+    }
+  };
+
   if (rotas.length === 0) return null;
 
   return (
     <View style={styles.outrasRotasSection} testID="outras-rotas">
-      <Text style={styles.sectionLabel}>OUTRAS ROTAS</Text>
+      <Text style={[styles.sectionLabel, styles.sectionLabelMaiusculas]}>
+        Outras rotas
+      </Text>
       {rotas.map((rota) => {
         const mostrarData = rota.data !== null && rota.data !== hoje;
         return (
@@ -51,7 +75,10 @@ export const OutrasRotas = memo(function OutrasRotas({
                 {rota.unidade_nome}
               </Text>
               {mostrarData && (
-                <Text style={styles.outraRotaDetalhe}>
+                <Text
+                  style={styles.outraRotaDetalhe}
+                  testID={`outra-rota-data-${rota.id}`}
+                >
                   {formatDateBR(rota.data)}
                 </Text>
               )}
@@ -70,7 +97,10 @@ export const OutrasRotas = memo(function OutrasRotas({
                 variant="outline"
                 size="small"
                 style={styles.outraRotaBotao}
-                onPress={() => onPreferir(rota.id)}
+                disabled={ocupado}
+                onPress={() => {
+                  void preferir(rota.id);
+                }}
               />
             )}
           </View>

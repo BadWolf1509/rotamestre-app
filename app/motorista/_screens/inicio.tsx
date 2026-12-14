@@ -267,11 +267,9 @@ function MotoristaInicioContent() {
     }
   };
 
-  // "Fazer esta primeiro": grava a preferida e recarrega. `void`: a gravação
-  // não lança (só avisa) e a recarga trata a própria falha.
-  const handlePreferirRota = (rotaId: string) => {
-    void preferirRota(rotaId);
-  };
+  // "Fazer esta primeiro": grava a preferida e recarrega. Devolve a promessa
+  // para a seção ignorar novos toques até a escolha terminar.
+  const handlePreferirRota = (rotaId: string) => preferirRota(rotaId);
 
   // Handler para mudança no checklist pré-rota
   const handleChecklistChange = (canStart: boolean, _allOk: boolean) => {

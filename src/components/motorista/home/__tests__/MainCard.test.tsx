@@ -815,7 +815,7 @@ describe('MainCard', () => {
       primeiraParada: 'Av. Central, 50',
     };
 
-    it('pendente: mostra a seção no lugar do selo +N, e o botão chama onPreferirRota', () => {
+    it('pendente: mostra a seção no lugar do selo +N, e o botão chama onPreferirRota', async () => {
       const onPreferirRota = jest.fn();
       const { getByText, queryByText } = render(
         <MainCard
@@ -830,11 +830,35 @@ describe('MainCard', () => {
 
       // O antigo selo "+N" contava as outras; agora a seção as lista.
       expect(queryByText('+1')).toBeNull();
-      expect(getByText('OUTRAS ROTAS')).toBeTruthy();
+      expect(getByText('Outras rotas')).toBeTruthy();
       expect(getByText('Loja Sul')).toBeTruthy();
       expect(getByText('4 paradas')).toBeTruthy();
-      fireEvent.press(getByText('Fazer esta primeiro'));
+      await act(async () => {
+        fireEvent.press(getByText('Fazer esta primeiro'));
+      });
       expect(onPreferirRota).toHaveBeenCalledWith('r2');
+    });
+
+    it('pendente: a seção vem logo abaixo da 1ª parada e antes do checklist', () => {
+      const { toJSON } = render(
+        <MainCard
+          {...defaultProps}
+          state="pending"
+          route={{ id: 'r1', status: 'pendente', unidade_nome: 'Loja Norte' }}
+          paradas={[{ id: 'p1', endereco: 'Rua A, 123', ordem: 1 }]}
+          outrasRotas={[outra]}
+          onPreferirRota={jest.fn()}
+        />,
+      );
+
+      // O motorista escolhe a rota antes de preencher o checklist.
+      const arvore = JSON.stringify(toJSON());
+      const primeiraParada = arvore.indexOf('PRIMEIRA PARADA');
+      const outrasRotas = arvore.indexOf('Outras rotas');
+      const checklist = arvore.indexOf('CHECKLIST PRÉ-ROTA');
+      expect(primeiraParada).toBeGreaterThan(-1);
+      expect(outrasRotas).toBeGreaterThan(primeiraParada);
+      expect(checklist).toBeGreaterThan(outrasRotas);
     });
 
     it('ativa: mostra a seção sem o botão', () => {
