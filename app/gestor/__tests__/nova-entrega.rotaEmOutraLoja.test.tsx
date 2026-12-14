@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react-native';
 import React from 'react';
 
+import { logger } from '@/lib/logger';
+
 import NovaEntrega from '../nova-entrega';
 
 const mockShowConfirm = jest.fn();
@@ -25,6 +27,16 @@ jest.mock('@/hooks/useResponsive', () => ({
     isTablet: false,
     width: 1280,
   }),
+}));
+jest.mock('@/hooks/useUnidadeAtiva', () => ({
+  useUnidadeAtiva: () => ({ unidadeAtiva: 'loja-a', loading: false }),
+}));
+const mockBuscarRotasEmOutraLoja = jest.fn();
+jest.mock('@/lib/gestor/rotasEmOutraLoja', () => ({
+  buscarRotasEmOutraLoja: (...a: unknown[]) => mockBuscarRotasEmOutraLoja(...a),
+}));
+jest.mock('@/lib/logger', () => ({
+  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
 }));
 jest.mock('@/hooks/useDesktopHeaderMenu', () => ({
   useDesktopHeaderMenu: () => ({
@@ -164,6 +176,47 @@ describe('Nova Entrega — rota em aberto em outra loja', () => {
     fireEvent.press(screen.getByLabelText('Gerar rota'));
 
     expect(await screen.findByText('Revisão aberta')).toBeTruthy();
+    expect(mockShowConfirm).not.toHaveBeenCalled();
+    // Contagem já conhecida: não consulta de novo.
+    expect(mockBuscarRotasEmOutraLoja).not.toHaveBeenCalled();
+  });
+
+  it('contagem ainda não carregada: consulta só esse motorista e, negada a confirmação, não abre', async () => {
+    // Janela logo depois de trocar a data (ou no carregamento): sem isso,
+    // lançaria sem o aviso.
+    mockMotoristas = [motorista({ rotasEmOutraLoja: undefined })];
+    mockBuscarRotasEmOutraLoja.mockResolvedValue(new Map([['m1', 1]]));
+    mockShowConfirm.mockResolvedValue(false);
+
+    render(<NovaEntrega />);
+    fireEvent.press(screen.getByLabelText('Gerar rota'));
+
+    await waitFor(() => {
+      expect(mockShowConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Motorista com rota em outra loja' }),
+      );
+    });
+    expect(mockBuscarRotasEmOutraLoja).toHaveBeenCalledWith(
+      'loja-a',
+      ['m1'],
+      '2026-12-14',
+    );
+    expect(screen.queryByText('Revisão aberta')).toBeNull();
+  });
+
+  it('contagem não carregada e consulta falhando: avisa no log e abre a revisão', async () => {
+    mockMotoristas = [motorista({ rotasEmOutraLoja: undefined })];
+    const erro = new Error('rpc caiu');
+    mockBuscarRotasEmOutraLoja.mockRejectedValue(erro);
+
+    render(<NovaEntrega />);
+    fireEvent.press(screen.getByLabelText('Gerar rota'));
+
+    expect(await screen.findByText('Revisão aberta')).toBeTruthy();
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('outra loja'),
+      erro,
+    );
     expect(mockShowConfirm).not.toHaveBeenCalled();
   });
 });

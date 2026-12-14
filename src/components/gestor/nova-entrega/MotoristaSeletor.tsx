@@ -82,6 +82,7 @@ export const MotoristaSeletor = memo(function MotoristaSeletor({
       ) : (
         filteredDrivers.map((motorista) => {
           const isSelecionado = motoristaSelecionado === motorista.id;
+          const rotasEmOutraLoja = motorista.rotasEmOutraLoja ?? 0;
 
           return (
             <TouchableOpacity
@@ -120,11 +121,11 @@ export const MotoristaSeletor = memo(function MotoristaSeletor({
                     </Text>
                   </View>
                 )}
-                {(motorista.rotasEmOutraLoja ?? 0) > 0 && (
+                {rotasEmOutraLoja > 0 && (
                   <View style={[styles.workloadBadge, styles.inProgressBadge]}>
                     <Text style={[styles.workloadText, styles.inProgressText]}>
-                      {(motorista.rotasEmOutraLoja ?? 0) > 1
-                        ? `${ROTULO_ROTA_EM_OUTRA_LOJA} (${motorista.rotasEmOutraLoja})`
+                      {rotasEmOutraLoja > 1
+                        ? `${ROTULO_ROTA_EM_OUTRA_LOJA} (${rotasEmOutraLoja})`
                         : ROTULO_ROTA_EM_OUTRA_LOJA}
                     </Text>
                   </View>
