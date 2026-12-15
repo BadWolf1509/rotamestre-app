@@ -1,6 +1,6 @@
-// Guarda estática da Migration 94 (RPC `motoristas_com_rota_em_outra_loja` e
+// Guarda estática da Migration 95 (RPC `motoristas_com_rota_em_outra_loja` e
 // trava de segunda rota em andamento em `iniciar_rota`). O comportamento se
-// prova com a sonda (`database/sondas/20261214210000_sonda_migration94.sql`),
+// prova com a sonda (`database/sondas/20261215090000_sonda_migration95.sql`),
 // que monta duas lojas, dois gestores e dois motoristas. Esta guarda garante
 // as invariantes estruturais e a paridade entre as duas pastas.
 import {
@@ -11,13 +11,13 @@ import {
   lerSonda,
 } from './_helpers/migration';
 
-const ARQUIVO = '20261214210000_rota_em_outra_loja_e_trava_inicio.sql';
+const ARQUIVO = '20261215090000_rota_em_outra_loja_e_trava_inicio.sql';
 const ASSINATURA_RPC =
   'public.motoristas_com_rota_em_outra_loja(uuid, uuid[], date)';
 
 const m = carregarMigration(ARQUIVO);
 const { executavel, rollback } = m;
-const sonda = lerSonda('20261214210000_sonda_migration94.sql');
+const sonda = lerSonda('20261215090000_sonda_migration95.sql');
 
 /** Do `CREATE OR REPLACE FUNCTION <nome>(` até o primeiro `$$;` depois dele. */
 const corpoDe = (sql: string, cabecalho: string): string => {
@@ -36,7 +36,7 @@ const corpoIniciar = corpoDe(
   'CREATE OR REPLACE FUNCTION public.iniciar_rota(p_rota_id uuid)',
 );
 
-describe('Migration 94: rota em outra loja e trava do início', () => {
+describe('Migration 95: rota em outra loja e trava do início', () => {
   itExisteNasDuasPastas(m);
 
   it('roda numa transação só', () => {
@@ -67,7 +67,7 @@ describe('Migration 94: rota em outra loja e trava do início', () => {
       `GRANT EXECUTE ON FUNCTION ${ASSINATURA_RPC} TO authenticated, service_role;`,
     );
     expect(executavel).toMatch(
-      /COMMENT ON FUNCTION public\.motoristas_com_rota_em_outra_loja\(uuid, uuid\[\], date\) IS\s+'Migration 94/,
+      /COMMENT ON FUNCTION public\.motoristas_com_rota_em_outra_loja\(uuid, uuid\[\], date\) IS\s+'Migration 95/,
     );
   });
 
@@ -174,12 +174,12 @@ describe('Migration 94: rota em outra loja e trava do início', () => {
     expect(sonda).toMatch(
       /UPDATE public\.usuario_unidades SET ativo = false\s+WHERE usuario_id = v_m AND unidade_id = v_ub;/,
     );
-    expect(sonda).toMatch(/RAISE EXCEPTION 'SONDA M94 \(desfeita\)/);
+    expect(sonda).toMatch(/RAISE EXCEPTION 'SONDA M95 \(desfeita\)/);
   });
 
-  it('MIGRATIONS.md registra a Migration 94 com o arquivo', () => {
+  it('MIGRATIONS.md registra a Migration 95 com o arquivo', () => {
     const doc = ler(CAMINHO_DOC);
-    expect(doc).toMatch(/### .*Migration 94/);
+    expect(doc).toMatch(/### .*Migration 95/);
     expect(doc).toContain(ARQUIVO);
   });
 });

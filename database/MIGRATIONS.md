@@ -4117,9 +4117,68 @@ desfeita pelo RAISE). Rollback colável restaura o autor = motorista.
 
 ---
 
-### ⏳ Migration 94: aviso de rota em outra loja e uma rota em andamento por motorista
+### ✅ Migration 94: lembrete, aviso final e expiração no pg_cron do banco
 
-**Arquivo:** `20261214210000_rota_em_outra_loja_e_trava_inicio.sql` · **⏳ não aplicada.** **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
+**Arquivo:** `20261214220000_agendador_pg_cron.sql` · **✅ aplicada em 14/12/2026**. Ficou gravada durante a validação: o `supabase db query -f` (CLI 3.5) não roda o arquivo numa transação só, e o `RAISE` da sonda desfez só o bloco `DO` dela, não o corpo da migration que vinha antes. O estado gravado é exatamente o do arquivo (conferido em `cron.job`, `pg_extension` e `pg_proc`), e foi mantido. Versão registrada em `schema_migrations` (`INSERT ... RETURNING`). **Sonda medida:** sem a migration, 7/7 FALHOU; com o corpo junto, 7/7 OK; isolada depois de aplicada (um comando só, desfeito por inteiro), 7/7 OK, sem resíduo. `cron.timezone` = GMT. Revisão `rls-policy-reviewer`: APPROVE.
+
+**Por quê.** O agendador era o cron do GitHub Actions (`expire-routes.yml`),
+que chama as Edge Functions. Em dezembro ele chegava com 14–15 h de atraso
+(7–9 h em novembro): o lembrete das 16:00 rodava perto das 07:00 do dia
+seguinte. A janela da Migration 83 (15–17h e 19–22h em São Paulo) devolve 0
+fora do horário, então **nenhum lembrete saiu de 09/11 a 14/12/2026**: 30
+execuções seguidas com `routes_found: 0` e o workflow verde. O último
+`lembrete_rota_pendente` em `notificacoes` é da semana de 02/11. A expiração
+seguia certa, porque tolera atraso.
+
+**O que faz.**
+
+- liga o `pg_cron` (`WITH SCHEMA pg_catalog`, roda em GMT);
+- `public.executar_agendador(p_acao)` (DEFINER, `search_path = ''`, dona
+  `postgres`, sem EXECUTE para PUBLIC/anon/authenticated/service_role):
+  `lembrete` = `remind_pending_routes('normal')`; `aviso_final` =
+  `remind_pending_routes('final')`; `expiracao` =
+  `expire_old_pending_routes(false)` + as limpezas de retenção (localizações,
+  notificações, uso do Places) e o histórico do próprio pg_cron com mais de 30
+  dias, cada limpeza no seu bloco `EXCEPTION`; ação desconhecida é recusada;
+- `public.saude_agendador()` (DEFINER, só `service_role` executa): uma linha
+  por job com problema — `ausente`, `erro_na_ultima_execucao` ou
+  `sem_execucao_recente` (nenhum sucesso em 4 dias, conferido a partir de
+  19/12/2026);
+- três jobs: `rotamestre-lembrete` `0 19 * * 1-5` (16:00),
+  `rotamestre-aviso-final` `0 23 * * 1-5` (20:00) e `rotamestre-expiracao`
+  `0 1 * * 2-6` (22:00), de segunda a sexta em São Paulo.
+
+O push sai pelo gatilho de `notificacoes`, como antes; não há HTTP nem segredo
+novo. No mesmo PR, o `expire-routes.yml` perde o lembrete e o aviso final e
+fica com a expiração, como reserva idempotente e **vigia**: a Edge Function
+`expire-routes` consulta `saude_agendador()` e responde 500 quando há linha, e
+o workflow abre a issue `agendador-falhou`. A `remind-routes` segue
+publicada, sem agendamento.
+
+**Limites conhecidos (revisão).** Erro numa limpeza de retenção não acende o
+vigia: o job termina com sucesso e o erro fica no `RAISE WARNING` do log do
+Postgres (a `expire-routes` refaz a limpeza todo dia útil e também registra no
+log dela). Fazer o job terminar em erro desfaria a expiração da mesma
+transação. O `GRANT ALL ... IN SCHEMA cron TO postgres` não muda nada (o
+`postgres` não é dono das tabelas do pg_cron); ficou como foi aplicado.
+
+**Alternativas.** pg_cron chamando o SQL direto (escolhida) × pg_cron + pg_net
+chamando as Edge Functions (segredo no Vault e uma camada HTTP a mais) ×
+alargar a janela da Migration 83 (com 15 h de atraso, o aviso chegaria no dia
+seguinte) × cron externo (dependência nova e segredo fora do projeto).
+
+**Verificação.** Guarda estática
+`database/__tests__/migration94-agendador-pg-cron.test.ts`; sonda transacional
+`database/sondas/20261214220000_sonda_migration94.sql` (7 casos, desfeita pelo
+RAISE quando rodada como um comando só). Para acompanhar:
+`select jobname, status, start_time from cron.job_run_details join cron.job using (jobid) order by start_time desc;`.
+Rollback colável no fim do arquivo (devolve também os jobs ao workflow).
+
+---
+
+### ⏳ Migration 95: aviso de rota em outra loja e uma rota em andamento por motorista
+
+**Arquivo:** `20261215090000_rota_em_outra_loja_e_trava_inicio.sql` · **⏳ não aplicada.** **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
 
 **Por quê.** Um motorista com vínculo em duas lojas pode receber, no mesmo dia,
 rotas das duas, e a gestora de uma não vê as rotas da outra: o serviço pode se
@@ -4174,8 +4233,8 @@ como sucesso) × índice único parcial de rota `em_andamento` por motorista
 versões antigas do app, sem mensagem tratada).
 
 **Verificação.** Guarda estática
-`database/__tests__/migration94-rota-em-outra-loja.test.ts`; sonda
-transacional `database/sondas/20261214210000_sonda_migration94.sql` (8 casos
+`database/__tests__/migration95-rota-em-outra-loja.test.ts`; sonda
+transacional `database/sondas/20261215090000_sonda_migration95.sql` (8 casos
 e uma sanidade, desfeita pelo RAISE; sem a migration, saem FALHOU todos os
 casos — no 8, pelo controle). O caso 8 prova o predicado do vínculo:
 com a rota de M em andamento na loja B, o início da rota pendente de M na loja A
@@ -4185,7 +4244,7 @@ colável apaga a RPC e restaura o corpo e o COMMENT da Migration 88 em
 `iniciar_rota`.
 
 A sonda da Migration 88 (`database/sondas/20261108123000_sonda_migration88.sql`)
-descreve o estado anterior à M94: depois dela, os casos 1 e 6 daquela sonda
+descreve o estado anterior à M95: depois dela, os casos 1 e 6 daquela sonda
 passam a receber `situacao_mudou`, porque o cenário tem outra rota em andamento
 do mesmo motorista. É o esperado.
 

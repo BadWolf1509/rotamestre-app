@@ -1,6 +1,10 @@
 /* eslint-disable no-undef */
 // Edge Function: Expirar Rotas Pendentes
-// Chamada pelo workflow .github/workflows/expire-routes.yml às 22:00 BRT.
+// Chamada pelo workflow .github/workflows/expire-routes.yml às 22:00 BRT (o
+// cron do Actions chega com horas de atraso). Desde a Migration 94 o horário
+// certo é do pg_cron (job rotamestre-expiracao); esta chamada é reserva e
+// vigia: no fim, confere `saude_agendador()` e responde 500 se um job do
+// banco parou.
 //
 // A decisão de QUAIS rotas expirar é da função SQL `expire_old_pending_routes`,
 // não daqui: ela só expira rotas do dia corrente após as 22:00 America/Sao_Paulo
@@ -20,6 +24,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+import { problemasDoAgendador } from './saudeAgendador.ts';
 import { chaveSecreta } from '../_shared/chaves.ts';
 import { requireCronSecret } from '../_shared/cronAuth.ts';
 
@@ -81,9 +86,10 @@ Deno.serve(async (req) => {
       `Expired ${stats.expired_count} routes, sent ${stats.notifications_sent} notifications`,
     );
 
-    // Retenção de motorista_locations (90 dias, Migration 37). Sem pg_cron no
-    // projeto, roda aqui; falha na limpeza só vai para o log, não derruba a
-    // expiração que já aconteceu.
+    // Retenção de motorista_locations (90 dias, Migration 37). Desde a
+    // Migration 94 o pg_cron faz a mesma limpeza às 22:00; aqui ela se repete
+    // (idempotente) como reserva. Falha na limpeza só vai para o log, não
+    // derruba a expiração que já aconteceu.
     let localizacoesApagadas: number | null = null;
     const limpeza = await supabase.rpc('limpar_localizacoes_antigas');
     if (limpeza.error) {
@@ -128,6 +134,30 @@ Deno.serve(async (req) => {
     } else {
       usoPlacesApagados = limpezaPlaces.data as number;
       console.log(`Deleted ${usoPlacesApagados} old Places usage rows`);
+    }
+
+    // Vigia do agendador do banco (Migration 94). O lembrete, o aviso final e
+    // a expiração rodam no pg_cron; este endpoint, que o GitHub Actions ainda
+    // chama todo dia útil, é quem percebe um job parado. Problema (ou não
+    // conseguir conferir) responde 500, e o workflow abre a issue
+    // `agendador-falhou`. O texto leva só nome de job e código do problema:
+    // o log do Actions é público.
+    const saude = await supabase.rpc('saude_agendador');
+    const problemas = saude.error
+      ? ['saude_agendador: consulta recusada']
+      : problemasDoAgendador(saude.data);
+    if (saude.error) {
+      console.error('Error calling saude_agendador:', saude.error);
+    }
+    if (problemas.length > 0) {
+      console.error(`Agendador do banco com problema: ${problemas.join('; ')}`);
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `Agendador do banco com problema: ${problemas.join('; ')}`,
+        }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } },
+      );
     }
 
     return new Response(

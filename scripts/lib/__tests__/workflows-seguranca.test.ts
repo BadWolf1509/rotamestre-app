@@ -215,8 +215,9 @@ describe('expire-routes.yml: cron sem corpo de resposta no log público', () => 
     expect(executado).not.toContain('echo "$body"');
   });
 
-  it('os 3 jobs chamam o script, que grava a resposta em arquivo e exige success == true', () => {
-    expect((executado.match(/scripts\/chamar-edge\.sh/g) ?? []).length).toBe(3);
+  // Um job só desde a Migration 94 (lembrete e aviso final foram para o pg_cron).
+  it('o job da expiração chama o script, que grava a resposta em arquivo e exige success == true', () => {
+    expect((executado.match(/scripts\/chamar-edge\.sh/g) ?? []).length).toBe(1);
     const script = readFileSync(
       join(pasta, '..', '..', 'scripts', 'chamar-edge.sh'),
       'utf8',
@@ -294,11 +295,19 @@ describe('expire-routes.yml: agendador endurecido', () => {
         'm',
       ),
     ) ?? [])[1] ?? '';
-  const jobsDeChamada = [
-    'remind-routes',
-    'final-warning-routes',
-    'expire-routes',
-  ];
+  // Desde a Migration 94 o lembrete e o aviso final rodam no pg_cron do banco:
+  // o cron do Actions chegava 14–15 h atrasado e a janela da Migration 83
+  // descartava o disparo. Aqui sobra a expiração (que tolera atraso), e é ela
+  // que confere a saúde dos jobs do banco.
+  const jobsDeChamada = ['expire-routes'];
+
+  it('não agenda mais o lembrete nem o aviso final (são do pg_cron)', () => {
+    expect(bloco('remind-routes')).toBe('');
+    expect(bloco('final-warning-routes')).toBe('');
+    expect(fonte).not.toMatch(/cron:\s*'0 19 \* \* 1-5'/);
+    expect(fonte).not.toMatch(/cron:\s*'0 23 \* \* 1-5'/);
+    expect(fonte).toMatch(/cron:\s*'0 1 \* \* 2-6'/);
+  });
 
   it.each(jobsDeChamada)('%s: timeout de 5 min e chamada pelo script', (id) => {
     const corpo = bloco(id);
@@ -317,13 +326,11 @@ describe('expire-routes.yml: agendador endurecido', () => {
     expect(script).toContain("jq -e '.success == true'");
   });
 
-  it('avisar-falha: roda sempre, depois dos três jobs, com issues: write só nele', () => {
+  it('avisar-falha: roda sempre, depois da expiração, com issues: write só nele', () => {
     const corpo = bloco('avisar-falha');
     expect(corpo).toMatch(/^ {4}if:\s*always\(\)\s*$/m);
     expect(corpo).toMatch(/^ {4}timeout-minutes:\s*5\s*$/m);
-    expect(corpo).toMatch(
-      /needs:\s*\[remind-routes, final-warning-routes, expire-routes\]/,
-    );
+    expect(corpo).toMatch(/needs:\s*\[expire-routes\]/);
     expect(corpo).toMatch(/^ {6}issues:\s*write\s*$/m);
     expect(corpo).toContain('scripts/lib/avisar-falha-agendada.js');
     const semComentario = fonte

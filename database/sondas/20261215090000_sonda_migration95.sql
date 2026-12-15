@@ -1,7 +1,7 @@
 -- ============================================================================
--- Sonda transacional da Migration 94 (rota em outra loja e trava do início)
+-- Sonda transacional da Migration 95 (rota em outra loja e trava do início)
 -- ============================================================================
--- Banco único = produção, sem pgTAP. Rodar com a Migration 94 já valendo na
+-- Banco único = produção, sem pgTAP. Rodar com a Migration 95 já valendo na
 -- mesma sessão: depois de aplicá-la, ou, para conferir antes, na MESMA
 -- execução que o corpo da migration (sem o BEGIN/COMMIT dela), para que o
 -- RAISE do fim desfaça as duas coisas. Sem a migration, saem FALHOU os casos
@@ -17,7 +17,7 @@
 -- `authenticated` (SET LOCAL ROLE + claims do JWT). Linhas achadas por id,
 -- nunca por tempo (`now()` é fixo na transação). O bloco termina SEMPRE em
 -- RAISE EXCEPTION, que desfaz tudo. Leia o resultado na mensagem
--- "SONDA M94 (desfeita): N OK | N FALHOU ..." (o detalhe sai antes num
+-- "SONDA M95 (desfeita): N OK | N FALHOU ..." (o detalhe sai antes num
 -- RAISE NOTICE; a API corta mensagens de erro em ~1.200 caracteres).
 --
 -- A resposta da RPC é lida como texto 'M=1' / 'X=1' (vazio = nenhuma linha).
@@ -38,7 +38,7 @@
 --       paradas inalteradas; de novo na primeira → 'ja_iniciada'
 --    7. catálogo: as duas funções DEFINER, search_path vazio, dona postgres;
 --       a nova STABLE, sem EXECUTE de PUBLIC/anon e com EXECUTE de
---       authenticated; COMMENT da Migration 94 nas duas
+--       authenticated; COMMENT da Migration 95 nas duas
 --    8. trava só conta rota de loja com vínculo ativo: a 1ª rota de A é
 --       concluída e a de M em B (hoje+5) vai para em_andamento; com o vínculo
 --       de M em B ativo, iniciar a 2ª de A → 'situacao_mudou' (controle); com o
@@ -93,20 +93,20 @@ BEGIN
   -- ---------------------------------------------------------------------------
   PERFORM set_config('request.jwt.claims', '', true);
   INSERT INTO auth.users (id, email, aud, role) VALUES
-    (v_ga, 'sonda-m94-ga-' || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
-    (v_gb, 'sonda-m94-gb-' || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
-    (v_m,  'sonda-m94-m-'  || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
-    (v_x,  'sonda-m94-x-'  || v_sufixo || '@example.invalid', 'authenticated', 'authenticated');
+    (v_ga, 'sonda-m95-ga-' || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
+    (v_gb, 'sonda-m95-gb-' || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
+    (v_m,  'sonda-m95-m-'  || v_sufixo || '@example.invalid', 'authenticated', 'authenticated'),
+    (v_x,  'sonda-m95-x-'  || v_sufixo || '@example.invalid', 'authenticated', 'authenticated');
 
   INSERT INTO public.unidades (id, nome, cidade) VALUES
-    (v_ua, 'Sonda M94 A', 'Sonda'),
-    (v_ub, 'Sonda M94 B', 'Sonda');
+    (v_ua, 'Sonda M95 A', 'Sonda'),
+    (v_ub, 'Sonda M95 B', 'Sonda');
 
   INSERT INTO public.usuarios (id, nome, email, papel, unidade_id, ativo) VALUES
-    (v_ga, 'Sonda gestor A',    'sonda-m94-ga-' || v_sufixo || '@example.invalid', 'gestor',    v_ua, true),
-    (v_gb, 'Sonda gestor B',    'sonda-m94-gb-' || v_sufixo || '@example.invalid', 'gestor',    v_ub, true),
-    (v_m,  'Sonda motorista M', 'sonda-m94-m-'  || v_sufixo || '@example.invalid', 'motorista', v_ua, true),
-    (v_x,  'Sonda motorista X', 'sonda-m94-x-'  || v_sufixo || '@example.invalid', 'motorista', v_ub, true);
+    (v_ga, 'Sonda gestor A',    'sonda-m95-ga-' || v_sufixo || '@example.invalid', 'gestor',    v_ua, true),
+    (v_gb, 'Sonda gestor B',    'sonda-m95-gb-' || v_sufixo || '@example.invalid', 'gestor',    v_ub, true),
+    (v_m,  'Sonda motorista M', 'sonda-m95-m-'  || v_sufixo || '@example.invalid', 'motorista', v_ua, true),
+    (v_x,  'Sonda motorista X', 'sonda-m95-x-'  || v_sufixo || '@example.invalid', 'motorista', v_ub, true);
 
   INSERT INTO public.usuario_unidades (usuario_id, unidade_id, papel, ativo, is_principal) VALUES
     (v_ga, v_ua, 'gestor',    true, true),
@@ -126,7 +126,7 @@ BEGIN
 
   -- Partida (0), uma parada real (1) e chegada (2) nas rotas da loja A.
   INSERT INTO public.paradas (rota_id, tipo, endereco, latitude, longitude, ordem, status, is_checkpoint)
-  SELECT rid, 'entrega', 'Sonda M94 ' || o, -7.1, -34.8, o, 'pendente', o = 1
+  SELECT rid, 'entrega', 'Sonda M95 ' || o, -7.1, -34.8, o, 'pendente', o = 1
     FROM unnest(ARRAY[v_ra1, v_ra2]) AS rid,
          generate_series(0, 2) AS o;
 
@@ -339,7 +339,7 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0)
        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-       AND position('Migration 94' in coalesce(obj_description(p.oid, 'pg_proc'), '')) > 0;
+       AND position('Migration 95' in coalesce(obj_description(p.oid, 'pg_proc'), '')) > 0;
     SELECT count(*) INTO v_n2
       FROM pg_proc p
      WHERE p.oid = 'public.iniciar_rota(uuid)'::regprocedure
@@ -351,7 +351,7 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0)
        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
        AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-       AND position('Migration 94' in coalesce(obj_description(p.oid, 'pg_proc'), '')) > 0;
+       AND position('Migration 95' in coalesce(obj_description(p.oid, 'pg_proc'), '')) > 0;
     r := r || CASE WHEN v_n = 1 AND v_n2 = 1
       THEN ' | 7 OK: catálogo das duas funções (DEFINER, search_path vazio, dono, ACL, COMMENT)'
       ELSE ' | 7 FALHOU: RPC nova ' || v_n || ', iniciar_rota ' || v_n2 END;
@@ -411,7 +411,7 @@ BEGIN
   SELECT coalesce(string_agg(x[1], ' '), '') INTO v_falhas
     FROM regexp_matches(r, '(\| \d+ FALHOU[^|]*)', 'g') AS x;
 
-  RAISE NOTICE 'SONDA M94 detalhe:%', r;
-  RAISE EXCEPTION 'SONDA M94 (desfeita): % OK | % FALHOU %', v_ok_n, v_falhou_n, v_falhas;
+  RAISE NOTICE 'SONDA M95 detalhe:%', r;
+  RAISE EXCEPTION 'SONDA M95 (desfeita): % OK | % FALHOU %', v_ok_n, v_falhou_n, v_falhas;
 END
 $$;

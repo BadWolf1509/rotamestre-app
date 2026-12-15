@@ -229,7 +229,7 @@ describe('errorMapping', () => {
     });
 
     describe('ROTA_NAO_PENDENTE', () => {
-      it('cobre a rota que mudou e a outra rota já em andamento (Migration 94)', () => {
+      it('cobre a rota que mudou e a outra rota já em andamento (Migration 95)', () => {
         const resultado = getErrorMessage(
           new Error(
             'ROTA_NAO_PENDENTE: a rota não está mais pendente para este motorista',

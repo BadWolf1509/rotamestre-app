@@ -36,9 +36,9 @@
 --    7. catálogo: DEFINER, search_path vazio, dona postgres, sem EXECUTE de
 --       PUBLIC/anon, com EXECUTE de authenticated; COMMENT da Migration 88
 --
--- Estado anterior à Migration 94: depois dela, os casos 1 e 6 recebem
+-- Estado anterior à Migration 95: depois dela, os casos 1 e 6 recebem
 -- 'situacao_mudou', porque o cenário tem outra rota em andamento do mesmo
--- motorista (v_r2) e a M94 recusa iniciar uma segunda. É o esperado.
+-- motorista (v_r2) e a M95 recusa iniciar uma segunda. É o esperado.
 -- ============================================================================
 DO $$
 DECLARE

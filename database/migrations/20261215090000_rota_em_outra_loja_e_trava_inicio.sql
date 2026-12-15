@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 94: aviso de rota em outra loja e uma rota em andamento por motorista
+-- Migration 95: aviso de rota em outra loja e uma rota em andamento por motorista
 -- Date: 2026-12-14
 -- Author: Wellinton Ribeiro
 -- Purpose: duas mudanças da fila de rotas do motorista (spec
@@ -77,7 +77,7 @@ REVOKE ALL ON FUNCTION public.motoristas_com_rota_em_outra_loja(uuid, uuid[], da
 GRANT EXECUTE ON FUNCTION public.motoristas_com_rota_em_outra_loja(uuid, uuid[], date) TO authenticated, service_role;
 
 COMMENT ON FUNCTION public.motoristas_com_rota_em_outra_loja(uuid, uuid[], date) IS
-  'Migration 94: para o gestor ativo de p_unidade_id, os motoristas de p_motoristas (até 200, com vínculo ativo de motorista nessa loja) que têm rota em aberto em OUTRA loja: pendente/em_andamento na data p_data, ou em_andamento em qualquer data. Devolve só motorista_id e a contagem (rotas_abertas > 0); fora disso, vazio.';
+  'Migration 95: para o gestor ativo de p_unidade_id, os motoristas de p_motoristas (até 200, com vínculo ativo de motorista nessa loja) que têm rota em aberto em OUTRA loja: pendente/em_andamento na data p_data, ou em_andamento em qualquer data. Devolve só motorista_id e a contagem (rotas_abertas > 0); fora disso, vazio.';
 
 -- ----------------------------------------------------------------------------
 -- 2. iniciar_rota: uma rota em andamento por motorista
@@ -121,7 +121,7 @@ BEGIN
     RETURN 'situacao_mudou';
   END IF;
 
-  -- Migration 94: uma rota em andamento por motorista. Outra rota dele já em
+  -- Migration 95: uma rota em andamento por motorista. Outra rota dele já em
   -- andamento (em qualquer loja onde ele tem vínculo ativo) recusa o início
   -- desta, sem mexer em nada. Rota de loja cujo vínculo está inativo não
   -- conta: o motorista não a vê nem consegue concluí-la, e ela o travaria.
@@ -197,7 +197,7 @@ REVOKE ALL ON FUNCTION public.iniciar_rota(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.iniciar_rota(uuid) TO authenticated, service_role;
 
 COMMENT ON FUNCTION public.iniciar_rota(uuid) IS
-  'Migration 88: o motorista da rota (cadastro ativo, vínculo ativo na loja) inicia a rota pendente numa transação: rota em_andamento com iniciada_em, partida concluída e 1ª parada real em andamento. Idempotente: rota já em andamento devolve ja_iniciada e completa o que faltar. Migration 94: com outra rota do mesmo motorista em andamento numa loja onde ele tem vínculo ativo, a pendente não inicia (situacao_mudou). Devolve iniciada | ja_iniciada | situacao_mudou | sem_permissao.';
+  'Migration 88: o motorista da rota (cadastro ativo, vínculo ativo na loja) inicia a rota pendente numa transação: rota em_andamento com iniciada_em, partida concluída e 1ª parada real em andamento. Idempotente: rota já em andamento devolve ja_iniciada e completa o que faltar. Migration 95: com outra rota do mesmo motorista em andamento numa loja onde ele tem vínculo ativo, a pendente não inicia (situacao_mudou). Devolve iniciada | ja_iniciada | situacao_mudou | sem_permissao.';
 
 COMMIT;
 

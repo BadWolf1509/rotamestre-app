@@ -239,7 +239,7 @@ const ERROR_PATTERNS: Array<{
   {
     // Sentinela do `startRoute` (useRouteActions): a RPC `iniciar_rota`
     // respondeu situacao_mudou ou sem_permissao — a tela estava velha, ou
-    // (Migration 94) o motorista já tem outra rota em andamento.
+    // (Migration 95) o motorista já tem outra rota em andamento.
     pattern: /ROTA_NAO_PENDENTE/,
     result: {
       title: 'Rota não pode ser iniciada',
