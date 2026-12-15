@@ -366,8 +366,5 @@ verify_jwt = false
 [functions.google-places-autocomplete]
 verify_jwt = false
 
-[functions.remind-routes]
-verify_jwt = false
-
 [functions.send-push-notification]
 verify_jwt = false

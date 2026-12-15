@@ -7,7 +7,7 @@
 # o HTTP e o campo `error`.
 #
 # Uso: CRON_SECRET=... scripts/chamar-edge.sh <funcao> <filtro-jq-dos-contadores> [corpo-json]
-#   ex.: scripts/chamar-edge.sh remind-routes '{routes_found, reminders_sent}' '{"urgency":"final"}'
+#   ex.: scripts/chamar-edge.sh expire-routes '{expired_count, notifications_sent}'
 #
 # Teste local sem rede: EDGE_BASE_URL aponta outro host (o padrão é o do Supabase).
 

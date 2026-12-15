@@ -1,7 +1,7 @@
 /* eslint-disable no-undef */
 // Guarda de autenticação para Edge Functions de agendador.
 //
-// Por que isto existe: `expire-routes` e `remind-routes` criam um cliente com
+// Por que isto existe: `expire-routes` (e, até 15/12/2026, `remind-routes`) cria um cliente com
 // SERVICE_ROLE e agem sobre rotas de TODAS as unidades. O `verify_jwt` padrão
 // do Supabase não é proteção suficiente aqui, porque a anon key é um JWT válido
 // e é **pública** — ela é embutida no bundle web pelo Expo
@@ -77,7 +77,7 @@ function requireSecretHeader(
   return null;
 }
 
-/** Agendador (`expire-routes`, `remind-routes`): `x-cron-secret` × `CRON_SECRET`. */
+/** Agendador (`expire-routes`): `x-cron-secret` × `CRON_SECRET`. */
 export function requireCronSecret(req: Request): Response | null {
   return requireSecretHeader(req, 'CRON_SECRET', 'x-cron-secret');
 }

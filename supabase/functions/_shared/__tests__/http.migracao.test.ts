@@ -1,6 +1,6 @@
 // Funções já migradas para _shared/http.ts não voltam a declarar CORS próprio
 // nem montar Response JSON na mão. As que ainda não migraram (delete-account,
-// send-push-notification, expire-routes, remind-routes) ficam fora da lista.
+// send-push-notification, expire-routes) ficam fora da lista.
 import { readFileSync } from 'fs';
 import { join } from 'path';
 

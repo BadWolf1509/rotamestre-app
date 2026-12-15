@@ -111,7 +111,6 @@ describe('RPCs chamadas pelas Edge Functions', () => {
       'limpar_notificacoes_antigas',
       'limpar_localizacoes_antigas',
       'expire_old_pending_routes',
-      'remind_pending_routes',
       'motorista_ativo_por_telefone',
     ]) {
       expect(rpcs.has(nome)).toBe(true);

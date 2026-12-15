@@ -4152,8 +4152,9 @@ O push sai pelo gatilho de `notificacoes`, como antes; não há HTTP nem segredo
 novo. No mesmo PR, o `expire-routes.yml` perde o lembrete e o aviso final e
 fica com a expiração, como reserva idempotente e **vigia**: a Edge Function
 `expire-routes` consulta `saude_agendador()` e responde 500 quando há linha, e
-o workflow abre a issue `agendador-falhou`. A `remind-routes` segue
-publicada, sem agendamento.
+o workflow abre a issue `agendador-falhou`. A `remind-routes` ficou
+publicada, sem agendamento, até 15/12/2026, quando foi despublicada e saiu do
+repositório.
 
 **Limites conhecidos (revisão).** Erro numa limpeza de retenção não acende o
 vigia: o job termina com sucesso e o erro fica no `RAISE WARNING` do log do
@@ -4172,7 +4173,9 @@ seguinte) × cron externo (dependência nova e segredo fora do projeto).
 `database/sondas/20261214220000_sonda_migration94.sql` (7 casos, desfeita pelo
 RAISE quando rodada como um comando só). Para acompanhar:
 `select jobname, status, start_time from cron.job_run_details join cron.job using (jobid) order by start_time desc;`.
-Rollback colável no fim do arquivo (devolve também os jobs ao workflow).
+Rollback colável no fim do arquivo (devolve também os jobs ao workflow). Desde
+15/12/2026, devolver o lembrete ao workflow exige republicar a `remind-routes`
+a partir do histórico do git (commit anterior à remoção).
 
 ---
 

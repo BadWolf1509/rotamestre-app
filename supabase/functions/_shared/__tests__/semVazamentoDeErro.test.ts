@@ -23,7 +23,9 @@ const VAZA_MENSAGEM =
   /JSON\.stringify\(\{[^}]*(?:\b\w*(?:[Ee]rror|err)\.(?:message|details|stack)\b|String\(\s*\w*(?:[Ee]rror|err)\w*\s*\))/;
 
 it('acha as funções (senão a guarda passaria vazia)', () => {
-  expect(funcoes.length).toBeGreaterThanOrEqual(7);
+  // 6 desde 15/12/2026, quando a remind-routes saiu (Migration 94: o pg_cron
+  // chama remind_pending_routes direto).
+  expect(funcoes.length).toBeGreaterThanOrEqual(6);
 });
 
 describe.each(funcoes)('%s: sem vazamento de erro interno', (nome) => {
