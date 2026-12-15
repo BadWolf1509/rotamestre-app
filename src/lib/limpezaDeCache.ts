@@ -46,6 +46,8 @@ const PREFIXOS_PRESERVADOS = [
   // Estado da rota em andamento (MOT-3). Não são cache: ver o cabeçalho.
   '@rotamestre:tracking_context',
   '@rotamestre:rota_guardada',
+  // Escolha do motorista ("Fazer esta primeiro"), não cache.
+  '@rotamestre:rota_preferida',
   '@rotamestre:ultimo_usuario',
   '@rotamestre:perfil_conhecido',
   '@rotamestre:conclusao_em_voo',

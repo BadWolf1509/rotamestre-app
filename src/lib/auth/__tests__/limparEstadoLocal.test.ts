@@ -40,6 +40,7 @@ const DA_PESSOA = [
   '@rotamestre:ultimo_usuario',
   '@rotamestre:perfil_conhecido',
   '@rotamestre:rota_guardada',
+  '@rotamestre:rota_preferida',
 ];
 
 const DO_APARELHO = [

@@ -55,6 +55,7 @@ describe('chavesParaLimparNoCache', () => {
   it.each([
     '@rotamestre:tracking_context',
     '@rotamestre:rota_guardada',
+    '@rotamestre:rota_preferida',
     '@rotamestre:ultimo_usuario',
     '@rotamestre:perfil_conhecido',
     '@rotamestre:conclusao_em_voo',

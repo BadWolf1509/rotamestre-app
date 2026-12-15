@@ -6,10 +6,18 @@
 import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import React from 'react';
 
+import { buscarRotasEmOutraLoja } from '@/lib/gestor/rotasEmOutraLoja';
+import { logger } from '@/lib/logger';
+
 import {
   ChangeDriverModal,
   ChangeDriverModalProps,
 } from '../ChangeDriverModal';
+
+jest.mock('@/lib/gestor/rotasEmOutraLoja', () => ({
+  buscarRotasEmOutraLoja: jest.fn(),
+}));
+const mockBuscarRotasEmOutraLoja = buscarRotasEmOutraLoja as jest.Mock;
 
 // Mock Supabase
 const mockFrom = jest.fn();
@@ -581,6 +589,110 @@ describe('ChangeDriverModal', () => {
       expect(defaultProps.onConfirm).toHaveBeenCalledWith(
         'motorista-3',
         'Carlos Ferreira',
+      );
+    });
+  });
+
+  describe('Motorista com rota em outra loja', () => {
+    const props = { ...defaultProps, rotaData: '2026-12-14' };
+
+    beforeEach(() => {
+      mockShowConfirm.mockResolvedValue(true);
+      mockBuscarRotasEmOutraLoja.mockResolvedValue(
+        new Map([['motorista-2', 1]]),
+      );
+      mockFrom.mockReturnValue({
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockReturnThis(),
+        returns: jest.fn().mockResolvedValue({
+          data: mockMotoristas.map((m) => ({
+            usuario_id: m.id,
+            usuarios: comLogin(m),
+          })),
+          error: null,
+        }),
+      });
+    });
+
+    async function escolherMariaEConfirmar(
+      utils: ReturnType<typeof render>,
+    ): Promise<void> {
+      await waitFor(() => expect(utils.getByText('Maria Santos')).toBeTruthy());
+      fireEvent.press(utils.getByText('Maria Santos'));
+      await act(async () => {
+        fireEvent.press(utils.getByText('Confirmar'));
+      });
+    }
+
+    it('consulta só o escolhido e pede confirmação antes de trocar', async () => {
+      const utils = render(<ChangeDriverModal {...props} />);
+      await escolherMariaEConfirmar(utils);
+
+      expect(mockBuscarRotasEmOutraLoja).toHaveBeenCalledWith(
+        'unidade-123',
+        ['motorista-2'],
+        '2026-12-14',
+      );
+      expect(mockShowConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Motorista com rota em outra loja',
+          confirmText: 'Trocar mesmo assim',
+        }),
+      );
+      expect(props.onConfirm).toHaveBeenCalledWith(
+        'motorista-2',
+        'Maria Santos',
+      );
+    });
+
+    it('não troca quando o gestor nega, e devolve os botões', async () => {
+      mockShowConfirm.mockResolvedValue(false);
+      const utils = render(<ChangeDriverModal {...props} />);
+      await escolherMariaEConfirmar(utils);
+
+      expect(props.onConfirm).not.toHaveBeenCalled();
+      expect(
+        utils.getByTestId('primary-button').props.accessibilityState?.disabled,
+      ).toBeFalsy();
+      expect(
+        utils.getByTestId('secondary-button').props.accessibilityState
+          ?.disabled,
+      ).toBeFalsy();
+    });
+
+    it('sem rotaData a consulta não é feita e a troca segue', async () => {
+      const utils = render(<ChangeDriverModal {...defaultProps} />);
+      await escolherMariaEConfirmar(utils);
+
+      expect(mockBuscarRotasEmOutraLoja).not.toHaveBeenCalled();
+      expect(mockShowConfirm).not.toHaveBeenCalled();
+      expect(defaultProps.onConfirm).toHaveBeenCalledWith(
+        'motorista-2',
+        'Maria Santos',
+      );
+    });
+
+    it('sem rota em outra loja não pergunta nada', async () => {
+      mockBuscarRotasEmOutraLoja.mockResolvedValue(new Map());
+      const utils = render(<ChangeDriverModal {...props} />);
+      await escolherMariaEConfirmar(utils);
+
+      expect(mockShowConfirm).not.toHaveBeenCalled();
+      expect(props.onConfirm).toHaveBeenCalled();
+    });
+
+    it('consulta que falha vira aviso no log e a troca segue', async () => {
+      const erro = new Error('rede');
+      mockBuscarRotasEmOutraLoja.mockRejectedValue(erro);
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      const utils = render(<ChangeDriverModal {...props} />);
+      await escolherMariaEConfirmar(utils);
+
+      expect(warn).toHaveBeenCalledWith(expect.any(String), erro);
+      expect(mockShowConfirm).not.toHaveBeenCalled();
+      expect(props.onConfirm).toHaveBeenCalledWith(
+        'motorista-2',
+        'Maria Santos',
       );
     });
   });

@@ -55,6 +55,22 @@ export interface ParadaData {
   updated_at?: string;
 }
 
+/**
+ * Resumo de uma rota aberta do motorista que NÃO é a do cartão (pode ser de
+ * outra loja). Contagem e 1ª parada consideram só paradas reais pendentes.
+ */
+export interface OutraRota {
+  id: string;
+  unidade_nome: string;
+  /** Coluna `date` (texto AAAA-MM-DD); nula conta como hoje na preferência. */
+  data: string | null;
+  status: 'pendente' | 'em_andamento';
+  created_at: string;
+  totalParadas: number;
+  /** Endereço da parada pendente de menor `ordem`; null sem nenhuma. */
+  primeiraParada: string | null;
+}
+
 /** Dados retornados pela query de rotas do Supabase */
 export interface RotaQueryRow {
   id: string;
@@ -84,6 +100,10 @@ export interface RouteStatusContextData {
   };
   /** Quantidade de outras rotas pendentes (além da atual) */
   pendingRoutesCount: number;
+  /** Outras rotas abertas do motorista (podem ser de outra loja), para ele escolher a próxima. */
+  outrasRotas: OutraRota[];
+  /** Marca a rota como a preferida do motorista e recarrega a ativa. */
+  preferirRota: (rotaId: string) => Promise<void>;
   /** Só na carga inicial; recargas são silenciosas. */
   loading: boolean;
   /**

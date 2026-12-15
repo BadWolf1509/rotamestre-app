@@ -7,7 +7,7 @@
  * rota era apagada; agora ela fica, com um aviso discreto de quando são os
  * dados.
  */
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
 
 import MotoristaInicio from '../inicio';
@@ -37,6 +37,9 @@ const mockCtx: {
   pendentes: new Set(),
 };
 
+const mockPreferirRota = jest.fn(() => Promise.resolve());
+const mockOutrasRotas: { id: string }[] = [];
+
 const mockShowSuccess = jest.fn();
 const mockShowError = jest.fn();
 const mockNavegarCom = 'mapa';
@@ -60,6 +63,8 @@ jest.mock('@/context/RouteStatusContext', () => ({
     nextStop: null,
     progress: { completed: 0, total: 1, percentage: 0 },
     pendingRoutesCount: 0,
+    outrasRotas: mockOutrasRotas,
+    preferirRota: (id: string) => mockPreferirRota(id),
     loading: mockCtx.loading,
     error: mockCtx.error,
     atualizadoEm: mockCtx.atualizadoEm,
@@ -151,10 +156,22 @@ jest.mock('@/components/motorista/SkipReasonModal', () => {
 jest.mock('@/components/motorista/home/MainCard', () => {
   const { Pressable: P, Text: T } = jest.requireActual('react-native');
   return {
-    MainCard: (props: { onPress: () => void; state: string }) => (
-      <P onPress={props.onPress}>
-        <T>{`main-card:${props.state}`}</T>
-      </P>
+    MainCard: (props: {
+      onPress: () => void;
+      state: string;
+      outrasRotas?: { id: string }[];
+      onPreferirRota?: (id: string) => void;
+    }) => (
+      <>
+        <P onPress={props.onPress}>
+          <T>{`main-card:${props.state}`}</T>
+        </P>
+        {props.outrasRotas?.map((o) => (
+          <P key={o.id} onPress={() => props.onPreferirRota?.(o.id)}>
+            <T>{`preferir:${o.id}`}</T>
+          </P>
+        ))}
+      </>
     ),
   };
 });
@@ -286,6 +303,18 @@ describe('Início — carga e conexão', () => {
 
     expect(getByText('status:sem-conexao')).toBeTruthy();
     expect(queryByText('main-card:no-route')).toBeNull();
+  });
+
+  it('passa as outras rotas ao cartão, e "Fazer esta primeiro" chama preferirRota do contexto', () => {
+    mockCtx.route = ROTA;
+    mockOutrasRotas.splice(0, mockOutrasRotas.length, { id: 'r2' });
+    try {
+      const { getByText } = render(<MotoristaInicio />);
+      fireEvent.press(getByText('preferir:r2'));
+      expect(mockPreferirRota).toHaveBeenCalledWith('r2');
+    } finally {
+      mockOutrasRotas.splice(0, mockOutrasRotas.length);
+    }
   });
 
   it('sem erro e sem carga: o "Sem rota" de sempre', () => {

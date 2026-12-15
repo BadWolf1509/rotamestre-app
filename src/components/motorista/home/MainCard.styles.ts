@@ -79,15 +79,44 @@ export const styles = StyleSheet.create((theme: Theme) => ({
     fontFamily: theme.typography.fontSansSemiBold,
     color: theme.colors.gray900,
   },
-  pendingBadge: {
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: 2,
-    borderRadius: theme.borderRadius.lg,
+  outrasRotasSection: {
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.gray200,
+    paddingTop: theme.spacing.md,
+    marginTop: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
-  pendingBadgeText: {
+  // Vai sobre o `sectionLabel`: o texto é a frase "Outras rotas" e as
+  // maiúsculas vêm do estilo.
+  sectionLabelMaiusculas: {
+    textTransform: 'uppercase',
+  },
+  outrasRotasRodape: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
+  },
+  outraRotaItem: {
+    gap: 2,
+  },
+  outraRotaCabecalho: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing.sm,
+  },
+  outraRotaLoja: {
+    flexShrink: 1,
+    fontSize: theme.typography.fontSize.sm,
+    fontFamily: theme.typography.fontSansSemiBold,
+    color: theme.colors.gray900,
+  },
+  outraRotaDetalhe: {
     fontSize: theme.typography.fontSize.xs,
-    fontFamily: theme.typography.fontSansBold,
-    color: theme.colors.white,
+    color: theme.colors.gray600,
+  },
+  outraRotaBotao: {
+    alignSelf: 'flex-start',
+    marginTop: theme.spacing.xs,
   },
   addressMain: {
     fontSize: theme.typography.fontSize.base,
