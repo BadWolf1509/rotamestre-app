@@ -4176,9 +4176,9 @@ Rollback colável no fim do arquivo (devolve também os jobs ao workflow).
 
 ---
 
-### ⏳ Migration 95: aviso de rota em outra loja e uma rota em andamento por motorista
+### ✅ Migration 95: aviso de rota em outra loja e uma rota em andamento por motorista
 
-**Arquivo:** `20261215090000_rota_em_outra_loja_e_trava_inicio.sql` · **⏳ não aplicada.** **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
+**Arquivo:** `20261215090000_rota_em_outra_loja_e_trava_inicio.sql` · **✅ aplicada em 15/12/2026** (pelo `apply_migration`; `schema_migrations.version` alinhado a `20261215090000`). **Sonda depois de aplicada (15/12/2026):** 8/8 OK, desfeita, sem resíduo. **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
 
 **Por quê.** Um motorista com vínculo em duas lojas pode receber, no mesmo dia,
 rotas das duas, e a gestora de uma não vê as rotas da outra: o serviço pode se
