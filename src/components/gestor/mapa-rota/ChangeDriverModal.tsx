@@ -31,7 +31,9 @@ import {
   buscarMotoristasAtivosDaLoja,
   type MotoristaDaLoja,
 } from '@/lib/gestor/motoristasDaLoja';
+import { buscarRotasEmOutraLoja } from '@/lib/gestor/rotasEmOutraLoja';
 import { logger } from '@/lib/logger';
+import { confirmarMotoristaComRotaEmOutraLoja } from '@/lib/motorista/confirmarMotoristaComRotaEmOutraLoja';
 import {
   confirmarMotoristaNuncaEntrou,
   ROTULO_NUNCA_ENTROU,
@@ -62,6 +64,12 @@ export interface ChangeDriverModalProps {
    */
   currentMotoristaForaDaLojaNome?: string | null;
   unidadeId: string;
+  /**
+   * Dia da rota (coluna `date`, 'AAAA-MM-DD'). Com ele, trocar para quem já
+   * tem rota em aberto em outra loja no mesmo dia pede confirmação; sem ele,
+   * a consulta não é feita.
+   */
+  rotaData?: string | null;
   /** Pode ser assíncrono: o botão fica carregando até ele terminar. */
   onConfirm: (
     newMotoristaId: string,
@@ -82,6 +90,7 @@ export function ChangeDriverModal({
   currentMotoristaNome,
   currentMotoristaForaDaLojaNome,
   unidadeId,
+  rotaData,
   onConfirm,
   onCancel,
   ocupado = false,
@@ -166,6 +175,32 @@ export function ChangeDriverModal({
 
     setIsLoading(true);
     try {
+      // Rota em aberto em outra loja no mesmo dia: combinar antes de trocar.
+      // A falha da consulta nunca bloqueia a troca (vira 0 e um aviso no log).
+      // Sem a data da rota não há o que consultar: segue direto, sem esperar.
+      if (rotaData) {
+        let rotasEmOutraLoja = 0;
+        try {
+          const mapa = await buscarRotasEmOutraLoja(
+            unidadeId,
+            [selectedMotoristaId],
+            rotaData,
+          );
+          rotasEmOutraLoja = mapa.get(selectedMotoristaId) ?? 0;
+        } catch (erro) {
+          logger.warn(
+            '[ChangeDriverModal] Rotas em outra loja indisponíveis',
+            erro,
+          );
+        }
+        const seguirOutraLoja = await confirmarMotoristaComRotaEmOutraLoja(
+          showConfirm,
+          { nome: selectedMotorista.nome, rotasEmOutraLoja },
+          'trocar',
+        );
+        if (!seguirOutraLoja) return;
+      }
+
       await onConfirm(selectedMotoristaId, selectedMotorista.nome);
     } catch (error) {
       // Quem chama mostra o erro (toast); aqui o modal só não pode ficar

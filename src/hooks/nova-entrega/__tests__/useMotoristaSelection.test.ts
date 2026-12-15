@@ -33,10 +33,18 @@ jest.mock('@/lib/logger', () => ({
   },
 }));
 
+// Rotas em aberto em outra loja: por padrão, ninguém tem.
+const mockBuscarRotasEmOutraLoja = jest.fn();
+jest.mock('@/lib/gestor/rotasEmOutraLoja', () => ({
+  buscarRotasEmOutraLoja: (...a: unknown[]) => mockBuscarRotasEmOutraLoja(...a),
+}));
+
 import {
   criarCadeia,
   type ResultadoFalso,
 } from '@/__tests__/helpers/cadeiaSupabase';
+import * as motoristasDaLoja from '@/lib/gestor/motoristasDaLoja';
+import { logger } from '@/lib/logger';
 
 import { useMotoristaSelection } from '../useMotoristaSelection';
 
@@ -51,6 +59,7 @@ describe('useMotoristaSelection', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUnidadeAtiva = 'unidade-123';
+    mockBuscarRotasEmOutraLoja.mockResolvedValue(new Map());
   });
 
   describe('initialization', () => {
@@ -333,6 +342,168 @@ describe('useMotoristaSelection', () => {
       });
 
       expect(mockFrom).toHaveBeenCalledWith('usuario_unidades');
+    });
+  });
+
+  describe('rotas em aberto em outra loja', () => {
+    const vinculos = [
+      {
+        usuario_id: 'user-1',
+        usuarios: {
+          id: 'user-1',
+          nome: 'Ana',
+          email: 'ana@test.com',
+          ativo: true,
+        },
+      },
+      {
+        usuario_id: 'user-2',
+        usuarios: {
+          id: 'user-2',
+          nome: 'Beto',
+          email: 'beto@test.com',
+          ativo: true,
+        },
+      },
+    ];
+
+    function adiavel() {
+      let resolver: (v: Map<string, number>) => void = () => {};
+      const promessa = new Promise<Map<string, number>>((r) => {
+        resolver = r;
+      });
+      return { promessa, resolver };
+    }
+
+    const contagem = (
+      motoristas: Array<{ id: string; rotasEmOutraLoja?: number }>,
+    ) => Object.fromEntries(motoristas.map((m) => [m.id, m.rotasEmOutraLoja]));
+
+    it('marca 1 para o motorista devolvido pelo mapa e 0 para os demais', async () => {
+      setupSupabaseChain({ data: vinculos, error: null });
+      mockBuscarRotasEmOutraLoja.mockResolvedValue(new Map([['user-2', 1]]));
+
+      const { result } = renderHook(() =>
+        useMotoristaSelection(undefined, '2026-12-14'),
+      );
+
+      await waitFor(() => {
+        expect(contagem(result.current.motoristas)).toEqual({
+          'user-1': 0,
+          'user-2': 1,
+        });
+      });
+      expect(mockBuscarRotasEmOutraLoja).toHaveBeenCalledWith(
+        'unidade-123',
+        ['user-1', 'user-2'],
+        '2026-12-14',
+      );
+    });
+
+    it('trocar a data consulta de novo sem recarregar a lista de motoristas', async () => {
+      setupSupabaseChain({ data: vinculos, error: null });
+      const espiaLista = jest.spyOn(
+        motoristasDaLoja,
+        'buscarMotoristasAtivosDaLoja',
+      );
+      mockBuscarRotasEmOutraLoja.mockImplementation(
+        (_u: string, _ids: string[], data: string) =>
+          Promise.resolve(
+            data === '2026-12-15' ? new Map([['user-1', 2]]) : new Map(),
+          ),
+      );
+
+      const { result, rerender } = renderHook(
+        ({ data }: { data: string }) => useMotoristaSelection(undefined, data),
+        { initialProps: { data: '2026-12-14' } },
+      );
+      await waitFor(() => {
+        expect(contagem(result.current.motoristas)).toEqual({
+          'user-1': 0,
+          'user-2': 0,
+        });
+      });
+
+      rerender({ data: '2026-12-15' });
+
+      await waitFor(() => {
+        expect(contagem(result.current.motoristas)).toEqual({
+          'user-1': 2,
+          'user-2': 0,
+        });
+      });
+      expect(mockBuscarRotasEmOutraLoja).toHaveBeenLastCalledWith(
+        'unidade-123',
+        ['user-1', 'user-2'],
+        '2026-12-15',
+      );
+      expect(espiaLista).toHaveBeenCalledTimes(1);
+      espiaLista.mockRestore();
+    });
+
+    it('descarta a resposta da data antiga que chega depois da nova', async () => {
+      setupSupabaseChain({ data: vinculos, error: null });
+      const antiga = adiavel();
+      mockBuscarRotasEmOutraLoja.mockImplementation(
+        (_u: string, _ids: string[], data: string) =>
+          data === '2026-12-14'
+            ? antiga.promessa
+            : Promise.resolve(new Map([['user-2', 1]])),
+      );
+
+      const { result, rerender } = renderHook(
+        ({ data }: { data: string }) => useMotoristaSelection(undefined, data),
+        { initialProps: { data: '2026-12-14' } },
+      );
+      await waitFor(() => {
+        expect(mockBuscarRotasEmOutraLoja).toHaveBeenCalledWith(
+          'unidade-123',
+          ['user-1', 'user-2'],
+          '2026-12-14',
+        );
+      });
+
+      rerender({ data: '2026-12-15' });
+      await waitFor(() => {
+        expect(contagem(result.current.motoristas)).toEqual({
+          'user-1': 0,
+          'user-2': 1,
+        });
+      });
+
+      // A resposta da data anterior chega por último e não pode vencer.
+      await act(async () => {
+        antiga.resolver(new Map([['user-1', 5]]));
+        await antiga.promessa;
+      });
+
+      expect(contagem(result.current.motoristas)).toEqual({
+        'user-1': 0,
+        'user-2': 1,
+      });
+    });
+
+    it('falha na consulta só avisa no log: contagem fica 0 e onError não é chamado', async () => {
+      setupSupabaseChain({ data: vinculos, error: null });
+      const erro = new Error('rpc caiu');
+      mockBuscarRotasEmOutraLoja.mockRejectedValue(erro);
+      const onError = jest.fn();
+
+      const { result } = renderHook(() =>
+        useMotoristaSelection(onError, '2026-12-14'),
+      );
+
+      await waitFor(() => {
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('outra loja'),
+          erro,
+        );
+      });
+      expect(contagem(result.current.motoristas)).toEqual({
+        'user-1': 0,
+        'user-2': 0,
+      });
+      expect(onError).not.toHaveBeenCalled();
     });
   });
 });

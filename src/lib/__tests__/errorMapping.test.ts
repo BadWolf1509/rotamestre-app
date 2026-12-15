@@ -228,6 +228,25 @@ describe('errorMapping', () => {
       });
     });
 
+    describe('ROTA_NAO_PENDENTE', () => {
+      it('cobre a rota que mudou e a outra rota já em andamento (Migration 95)', () => {
+        const resultado = getErrorMessage(
+          new Error(
+            'ROTA_NAO_PENDENTE: a rota não está mais pendente para este motorista',
+          ),
+        );
+
+        expect(resultado.code).toBe('ROUTE_NOT_PENDING');
+        expect(resultado.message).toMatch(
+          /já foi iniciada, cancelada ou passada para outro motorista/,
+        );
+        expect(resultado.message).toMatch(
+          /ou você já tem outra rota em andamento/,
+        );
+        expect(resultado.message).not.toMatch(/ROTA_NAO_PENDENTE/);
+      });
+    });
+
     describe('SEM_PERMISSAO', () => {
       it('orienta a falta de permissão em vez de mandar contatar o suporte', () => {
         const resultado = getErrorMessage({ message: 'SEM_PERMISSAO' });

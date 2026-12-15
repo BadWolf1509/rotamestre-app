@@ -150,4 +150,60 @@ describe('MotoristaSeletor', () => {
 
     expect(getAllByText('Nunca entrou no app')).toHaveLength(1);
   });
+
+  it('mostra o selo de rota em outra loja só para quem tem, com a contagem acima de 1', () => {
+    const { getByText, queryAllByText } = render(
+      <MotoristaSeletor
+        motoristas={[
+          {
+            id: 'm1',
+            nome: 'Joao',
+            email: 'joao@teste.com',
+            ativo: true,
+            rotasEmOutraLoja: 1,
+          },
+          {
+            id: 'm2',
+            nome: 'Maria',
+            email: 'maria@teste.com',
+            ativo: true,
+            rotasEmOutraLoja: 3,
+          },
+          {
+            id: 'm3',
+            nome: 'Ze',
+            email: 'ze@teste.com',
+            ativo: true,
+            rotasEmOutraLoja: 0,
+          },
+          { id: 'm4', nome: 'Lia', email: 'lia@teste.com', ativo: true },
+        ]}
+        motoristaSelecionado=""
+        onSelectMotorista={jest.fn()}
+      />,
+    );
+
+    expect(queryAllByText('Rota em aberto em outra loja')).toHaveLength(1);
+    expect(getByText('Rota em aberto em outra loja (3)')).toBeTruthy();
+  });
+
+  it('sem rota em outra loja, o selo não aparece', () => {
+    const { queryByText } = render(
+      <MotoristaSeletor
+        motoristas={[
+          {
+            id: 'm1',
+            nome: 'Joao',
+            email: 'joao@teste.com',
+            ativo: true,
+            rotasEmOutraLoja: 0,
+          },
+        ]}
+        motoristaSelecionado=""
+        onSelectMotorista={jest.fn()}
+      />,
+    );
+
+    expect(queryByText(/outra loja/)).toBeNull();
+  });
 });

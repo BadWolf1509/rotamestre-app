@@ -176,7 +176,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
     setMotoristaSelecionado,
     isLoading: isLoadingMotoristas,
     reload: recarregarMotoristas,
-  } = useMotoristaSelection(handleError);
+  } = useMotoristaSelection(handleError, dataRota);
 
   const routeOptimization = useRouteOptimization({
     paradas,

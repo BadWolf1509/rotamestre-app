@@ -9,6 +9,10 @@ import {
   gravarRotaGuardada,
   lerRotaGuardada,
 } from '@/lib/motorista/rotaGuardada';
+import {
+  gravarRotaPreferida,
+  lerRotaPreferida,
+} from '@/lib/motorista/rotaPreferida';
 import { supabase } from '@/lib/supabase';
 
 import { useLoadActiveRoute } from '../useLoadActiveRoute';
@@ -26,6 +30,8 @@ type Resposta = { data: unknown; error: unknown };
 type Item = Resposta | Promise<Resposta> | Error;
 
 let filas: Record<string, Item[]> = {};
+/** Métodos chamados em cada consulta, para conferir os filtros. */
+let chamadas: { tabela: string; metodo: string; args: unknown[] }[] = [];
 
 function enfileirar(tabela: string, ...itens: Item[]) {
   filas[tabela] = [...(filas[tabela] ?? []), ...itens];
@@ -43,8 +49,11 @@ function cadeia(tabela: string) {
   const item = filas[tabela]?.shift();
   const promessa = resolver(item);
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gte']) {
-    c[m] = () => c;
+  for (const m of ['select', 'eq', 'in', 'or', 'order', 'limit', 'gte']) {
+    c[m] = (...args: unknown[]) => {
+      chamadas.push({ tabela, metodo: m, args });
+      return c;
+    };
   }
   c.maybeSingle = () => promessa;
   c.then = (ok: (v: Resposta) => unknown, falha?: (e: unknown) => unknown) =>
@@ -55,7 +64,7 @@ function cadeia(tabela: string) {
 /** Consulta que nunca responde (o banco não deveria nem ser chamado). */
 function cadeiaPendurada() {
   const c: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'order', 'limit', 'gte']) {
+  for (const m of ['select', 'eq', 'in', 'or', 'order', 'limit', 'gte']) {
     c[m] = () => c;
   }
   const nunca = new Promise<Resposta>(() => {});
@@ -99,6 +108,7 @@ const parada = (id: string, updated_at = 't1', status = 'pendente') => ({
 
 beforeEach(() => {
   filas = {};
+  chamadas = [];
   (supabase.from as jest.Mock) = jest.fn((tabela: string) => cadeia(tabela));
 });
 
@@ -780,5 +790,421 @@ describe('useLoadActiveRoute: rota guardada para reabrir sem rede', () => {
       expect(hook.result.current.route).toBeNull();
       expect(hook.result.current.paradas).toEqual([]);
     });
+  });
+});
+
+describe('useLoadActiveRoute: outras rotas e rota preferida', () => {
+  const memoria = new Map<string, string>();
+
+  beforeEach(() => {
+    memoria.clear();
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(
+      async (k: string) => memoria.get(k) ?? null,
+    );
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(
+      async (k: string, v: string) => {
+        memoria.set(k, v);
+      },
+    );
+    (AsyncStorage.removeItem as jest.Mock).mockImplementation(
+      async (k: string) => {
+        memoria.delete(k);
+      },
+    );
+  });
+
+  afterAll(() => {
+    (AsyncStorage.getItem as jest.Mock).mockImplementation(() =>
+      Promise.resolve(null),
+    );
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(() =>
+      Promise.resolve(null),
+    );
+    (AsyncStorage.removeItem as jest.Mock).mockImplementation(() =>
+      Promise.resolve(null),
+    );
+  });
+
+  const rotaDe = (
+    id: string,
+    status: string,
+    nome: string,
+    data: string | null = '2026-10-22',
+  ) => ({ ...rota(id, status), data, unidades: { nome } });
+
+  const paradaDe = (rotaId: string, endereco: string, ordem: number) => ({
+    rota_id: rotaId,
+    endereco,
+    ordem,
+  });
+
+  async function carregar(hook: ReturnType<typeof montar>) {
+    await act(async () => {
+      await hook.result.current.loadActiveRoute();
+    });
+  }
+
+  const chamadasA = (tabela: string) =>
+    (supabase.from as jest.Mock).mock.calls.filter(([t]) => t === tabela)
+      .length;
+
+  it('monta outrasRotas com UMA consulta a paradas para todas as outras', async () => {
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'em_andamento', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+        rotaDe('r3', 'pendente', 'Loja C', null),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', {
+      data: [paradaDe('r2', 'Rua B2', 2), paradaDe('r2', 'Rua B1', 1)],
+      error: null,
+    });
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(chamadasA('paradas')).toBe(2);
+    expect(hook.result.current.route?.id).toBe('r1');
+    expect(hook.result.current.pendingRoutesCount).toBe(2);
+    expect(hook.result.current.outrasRotas).toEqual([
+      {
+        id: 'r2',
+        unidade_nome: 'Loja B',
+        data: '2026-10-22',
+        status: 'pendente',
+        created_at: '2026-10-22T10:00:00Z',
+        totalParadas: 2,
+        primeiraParada: 'Rua B1',
+      },
+      {
+        id: 'r3',
+        unidade_nome: 'Loja C',
+        data: null,
+        status: 'pendente',
+        created_at: '2026-10-22T10:00:00Z',
+        totalParadas: 0,
+        primeiraParada: null,
+      },
+    ]);
+  });
+
+  it('a consulta das outras pede só paradas reais e pendentes, por ordem', async () => {
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'em_andamento', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    const daOutra = chamadas.filter(
+      (c) =>
+        c.tabela === 'paradas' && c.metodo === 'in' && c.args[0] === 'rota_id',
+    );
+    expect(daOutra).toHaveLength(1);
+    expect(daOutra[0].args[1]).toEqual(['r2']);
+    expect(chamadas).toEqual(
+      expect.arrayContaining([
+        { tabela: 'paradas', metodo: 'eq', args: ['status', 'pendente'] },
+        {
+          tabela: 'paradas',
+          metodo: 'or',
+          args: ['is_checkpoint.is.null,is_checkpoint.eq.true'],
+        },
+      ]),
+    );
+  });
+
+  it('sem outras rotas: nenhuma consulta extra e outrasRotas vazia', async () => {
+    enfileirar('rotas', { data: [rota('r1')], error: null });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(chamadasA('paradas')).toBe(1);
+    expect(hook.result.current.outrasRotas).toEqual([]);
+  });
+
+  it('falha na consulta das outras não aplica nada: rota, paradas e outrasRotas anteriores ficam', async () => {
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'em_andamento', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', {
+      data: [parada('p1'), parada('p2')],
+      error: null,
+    });
+    enfileirar('paradas', { data: [paradaDe('r2', 'Rua B1', 1)], error: null });
+    const hook = montar();
+    await carregar(hook);
+    const outrasAntes = hook.result.current.outrasRotas;
+    expect(outrasAntes.map((o) => o.id)).toEqual(['r2']);
+
+    // Recarga com rota e paradas novas, mas a consulta das outras falha.
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r9', 'em_andamento', 'Loja A'),
+        rotaDe('r3', 'pendente', 'Loja C'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p9')], error: null });
+    enfileirar('paradas', { data: null, error: { message: 'timeout' } });
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r1');
+    expect(hook.result.current.paradas.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(hook.result.current.outrasRotas).toBe(outrasAntes);
+    expect(hook.result.current.error).not.toBeNull();
+  });
+
+  it('preferirRota: carga em voo com a preferida antiga não aplica nem apaga a nova', async () => {
+    // Gravação da preferida segurada, para a resposta velha chegar no meio.
+    let soltarGravacao!: () => void;
+    const gravacaoSegura = new Promise<void>((r) => {
+      soltarGravacao = r;
+    });
+    let segurar = false;
+    (AsyncStorage.setItem as jest.Mock).mockImplementation(
+      async (k: string, v: string) => {
+        if (segurar && k === '@rotamestre:rota_preferida') {
+          await gravacaoSegura;
+        }
+        memoria.set(k, v);
+      },
+    );
+
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'pendente', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    const hook = montar();
+    await carregar(hook);
+    await gravarRotaPreferida('m1', 'r1');
+
+    // Carga em voo: leu a preferida r1 e espera o banco.
+    const lenta = deferido();
+    enfileirar('rotas', lenta.promise);
+    let velha!: Promise<void>;
+    await act(async () => {
+      velha = hook.result.current.loadActiveRoute();
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+
+    // O motorista escolhe r2; a gravação fica presa.
+    segurar = true;
+    let escolha!: Promise<void>;
+    await act(async () => {
+      escolha = hook.result.current.preferirRota('r2');
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+
+    // Chega a resposta velha: r1 saiu das pendentes, r3 (mais antiga) entra.
+    enfileirar('paradas', { data: [parada('p3')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    await act(async () => {
+      lenta.resolve({
+        data: [
+          rotaDe('r3', 'pendente', 'Loja C', '2026-10-21'),
+          rotaDe('r2', 'pendente', 'Loja B'),
+        ],
+        error: null,
+      });
+      await velha;
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+    expect(hook.result.current.route?.id).toBe('r1');
+
+    // A gravação termina e a recarga da escolha aplica.
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r3', 'pendente', 'Loja C', '2026-10-21'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p2')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    await act(async () => {
+      soltarGravacao();
+      await escolha;
+    });
+
+    expect(hook.result.current.route?.id).toBe('r2');
+    await waitFor(async () => {
+      expect(await lerRotaPreferida('m1')).toBe('r2');
+    });
+  });
+
+  it('preferida pendente (data <= hoje) é a selecionada', async () => {
+    await gravarRotaPreferida('m1', 'r2');
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'pendente', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p2')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r2');
+    expect(hook.result.current.pendingRoutesCount).toBe(1);
+    expect(hook.result.current.outrasRotas.map((o) => o.id)).toEqual(['r1']);
+    expect(await lerRotaPreferida('m1')).toBe('r2');
+  });
+
+  it('preferida que saiu das abertas é apagada', async () => {
+    await gravarRotaPreferida('m1', 'r-velha');
+    enfileirar('rotas', { data: [rota('r1', 'pendente')], error: null });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r1');
+    await waitFor(async () => {
+      expect(await lerRotaPreferida('m1')).toBeNull();
+    });
+  });
+
+  it('preferida que foi iniciada (em andamento) também é apagada', async () => {
+    await gravarRotaPreferida('m1', 'r1');
+    enfileirar('rotas', { data: [rota('r1', 'em_andamento')], error: null });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    await waitFor(async () => {
+      expect(await lerRotaPreferida('m1')).toBeNull();
+    });
+  });
+
+  it('"sem rota" vindo do banco também apaga a preferida', async () => {
+    await gravarRotaPreferida('m1', 'r1');
+    enfileirar('rotas', { data: [], error: null });
+    enfileirar('rotas', { data: null, error: null });
+
+    const hook = montar();
+    await carregar(hook);
+
+    await waitFor(async () => {
+      expect(await lerRotaPreferida('m1')).toBeNull();
+    });
+  });
+
+  it('falha de rede NÃO apaga a preferida (nem com o retrato guardado na tela)', async () => {
+    await gravarRotaPreferida('m1', 'r2');
+    await gravarRotaGuardada('m1', {
+      route: buildRouteData(rota('r1') as RotaQueryRow),
+      paradas: [parada('p1')] as ParadaData[],
+      pendingRoutesCount: 0,
+      guardadoEm: 1,
+    });
+    enfileirar('rotas', new Error('Network request failed'));
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r1');
+    expect(await lerRotaPreferida('m1')).toBe('r2');
+  });
+
+  it('preferirRota grava a preferência e recarrega', async () => {
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'pendente', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    const hook = montar();
+    await carregar(hook);
+    expect(hook.result.current.route?.id).toBe('r1');
+
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'pendente', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p2')], error: null });
+    enfileirar('paradas', { data: [], error: null });
+    await act(async () => {
+      await hook.result.current.preferirRota('r2');
+    });
+
+    expect(await lerRotaPreferida('m1')).toBe('r2');
+    expect(hook.result.current.route?.id).toBe('r2');
+    expect(hook.result.current.outrasRotas.map((o) => o.id)).toEqual(['r1']);
+  });
+
+  it('o retrato gravado leva outrasRotas', async () => {
+    enfileirar('rotas', {
+      data: [
+        rotaDe('r1', 'em_andamento', 'Loja A'),
+        rotaDe('r2', 'pendente', 'Loja B'),
+      ],
+      error: null,
+    });
+    enfileirar('paradas', { data: [parada('p1')], error: null });
+    enfileirar('paradas', {
+      data: [paradaDe('r2', 'Rua B1', 1)],
+      error: null,
+    });
+
+    const hook = montar();
+    await carregar(hook);
+
+    await waitFor(async () => {
+      const guardado = await lerRotaGuardada('m1');
+      expect(guardado?.outrasRotas?.map((o) => o.id)).toEqual(['r2']);
+    });
+  });
+
+  it('retrato guardado sem outrasRotas (versão anterior) entra com outrasRotas: []', async () => {
+    memoria.set(
+      '@rotamestre:rota_guardada',
+      JSON.stringify({
+        userId: 'm1',
+        retrato: {
+          route: buildRouteData(rota('r1') as RotaQueryRow),
+          paradas: [parada('p1')],
+          pendingRoutesCount: 0,
+          guardadoEm: 1,
+        },
+      }),
+    );
+    enfileirar('rotas', new Error('Network request failed'));
+
+    const hook = montar();
+    await carregar(hook);
+
+    expect(hook.result.current.route?.id).toBe('r1');
+    expect(hook.result.current.outrasRotas).toEqual([]);
   });
 });

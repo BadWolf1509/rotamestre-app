@@ -14,6 +14,8 @@ export type MotoristaResumo = {
   paradasPendentes?: number;
   /** `true` só quando `usuarios.ultimo_login` é null (nunca fez login). */
   nuncaEntrou?: boolean;
+  /** Rotas em aberto em OUTRA loja no dia da rota; ausente = ainda não consultado. */
+  rotasEmOutraLoja?: number;
 };
 
 export interface ParadaFormData {
