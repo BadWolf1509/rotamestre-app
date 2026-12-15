@@ -5,6 +5,7 @@
 
 import { Animated } from 'react-native';
 
+import type { OutraRota } from '@/context/route-status/types';
 import { useMainCardData } from '@/hooks/main-card-data';
 import { useDistanceToStop } from '@/hooks/useDistanceToStop';
 import { useMainCardAnimations } from '@/hooks/useMainCardAnimations';
@@ -22,6 +23,9 @@ import { MainCardReadyToComplete } from './MainCardReadyToComplete';
 
 import type { MainCardProps } from './MainCard.types';
 
+// Default estável: um `[]` novo a cada render quebraria o memo dos filhos.
+const SEM_OUTRAS_ROTAS: OutraRota[] = [];
+
 export function MainCard({
   state,
   route,
@@ -29,7 +33,8 @@ export function MainCard({
   currentStop,
   nextStop,
   location,
-  pendingRoutesCount = 0,
+  outrasRotas = SEM_OUTRAS_ROTAS,
+  onPreferirRota,
   onSwipeLeft,
   onSwipeRight,
   onPress,
@@ -103,7 +108,8 @@ export function MainCard({
           <MainCardPending
             route={route}
             paradas={paradas}
-            pendingRoutesCount={pendingRoutesCount}
+            outrasRotas={outrasRotas}
+            onPreferirRota={onPreferirRota}
             firstStopDistance={firstStopDistance}
             onChecklistChange={onChecklistChange}
           />
@@ -125,6 +131,7 @@ export function MainCard({
             onSwipeLeft={onSwipeLeft}
             onSwipeRight={onSwipeRight}
             onPress={onPress}
+            outrasRotas={outrasRotas}
           />
         );
 

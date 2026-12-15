@@ -54,6 +54,8 @@ jest.mock('@/context/RouteStatusContext', () => ({
     nextStop: null,
     progress: { completed: 0, total: 1 },
     pendingRoutesCount: 0,
+    outrasRotas: [],
+    preferirRota: jest.fn(),
     refreshRoute: jest.fn(),
     startRoute: jest.fn(),
     completeStop: jest.fn(),

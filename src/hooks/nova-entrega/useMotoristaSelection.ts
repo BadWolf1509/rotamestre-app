@@ -3,11 +3,12 @@
  * Carrega lista de motoristas da unidade ativa
  */
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import type { MotoristaResumo } from '@/components/gestor/nova-entrega/types';
 import { useUnidadeAtiva } from '@/hooks/useUnidadeAtiva';
 import { buscarMotoristasAtivosDaLoja } from '@/lib/gestor/motoristasDaLoja';
+import { buscarRotasEmOutraLoja } from '@/lib/gestor/rotasEmOutraLoja';
 import { logger } from '@/lib/logger';
 import { supabase } from '@/lib/supabase';
 
@@ -19,8 +20,13 @@ export interface UseMotoristaSelectionReturn {
   reload: () => Promise<void>;
 }
 
+/**
+ * `dataRota` ('AAAA-MM-DD', coluna `date` — nunca passa por `new Date`) liga a
+ * contagem de rotas em aberto do motorista em OUTRA loja nesse dia.
+ */
 export function useMotoristaSelection(
   onError?: (message: string) => void,
+  dataRota?: string,
 ): UseMotoristaSelectionReturn {
   const { unidadeAtiva } = useUnidadeAtiva();
 
@@ -91,8 +97,13 @@ export function useMotoristaSelection(
         }
         if (!vigente()) return;
 
-        setMotoristas(
-          activeDrivers.map((driver) => {
+        // Por `prev`: a contagem de outra loja pode ter chegado antes deste
+        // resumo, e os ids não mudam aqui (a consulta dela não roda de novo).
+        setMotoristas((prev) => {
+          const emOutraLoja = new Map(
+            prev.map((m) => [m.id, m.rotasEmOutraLoja] as const),
+          );
+          return activeDrivers.map((driver) => {
             const driverRoutes = routeRows.filter(
               (route) => route.motorista_id === driver.id,
             );
@@ -101,6 +112,7 @@ export function useMotoristaSelection(
             );
             return {
               ...driver,
+              rotasEmOutraLoja: emOutraLoja.get(driver.id),
               rotaEmAndamento: driverRoutes.some(
                 (route) => route.status === 'em_andamento',
               ),
@@ -111,8 +123,8 @@ export function useMotoristaSelection(
                 driverRouteIds.has(stop.rota_id),
               ).length,
             };
-          }),
-        );
+          });
+        });
       } catch (workloadError) {
         if (!vigente()) return;
         logger.warn(
@@ -138,6 +150,52 @@ export function useMotoristaSelection(
     // Disparo proposital, sem espera: o carregador trata o próprio erro (try/catch com log).
     void loadMotoristas();
   }, [loadMotoristas]);
+
+  // String de ids ordenados (não o array): o resumo de carga regrava a lista
+  // com os mesmos motoristas, e isso não deve consultar de novo.
+  const idsDosMotoristas = useMemo(
+    () =>
+      motoristas
+        .map((m) => m.id)
+        .sort()
+        .join(','),
+    [motoristas],
+  );
+  // Contador próprio: trocar a data (ou a loja) não recarrega a lista, e a
+  // resposta da data anterior que chega depois não pode vencer.
+  const requisicaoOutraLojaRef = useRef(0);
+
+  useEffect(() => {
+    const minha = ++requisicaoOutraLojaRef.current;
+    const vigente = () => minha === requisicaoOutraLojaRef.current;
+    if (!unidadeAtiva || !dataRota || !idsDosMotoristas) return;
+
+    // A contagem da data anterior não vale para a nova enquanto ela não chega.
+    setMotoristas((prev) =>
+      prev.some((m) => m.rotasEmOutraLoja !== undefined)
+        ? prev.map((m) => ({ ...m, rotasEmOutraLoja: undefined }))
+        : prev,
+    );
+
+    const aplicar = (contar: (id: string) => number) =>
+      setMotoristas((prev) =>
+        prev.map((m) => ({ ...m, rotasEmOutraLoja: contar(m.id) })),
+      );
+
+    buscarRotasEmOutraLoja(unidadeAtiva, idsDosMotoristas.split(','), dataRota)
+      .then((mapa) => {
+        if (vigente()) aplicar((id) => mapa.get(id) ?? 0);
+      })
+      .catch((erro: unknown) => {
+        if (!vigente()) return;
+        // O aviso é apoio, não bloqueio: sem toast de erro, contagem zerada.
+        logger.warn(
+          '[useMotoristaSelection] Rotas em outra loja indisponíveis',
+          erro,
+        );
+        aplicar(() => 0);
+      });
+  }, [unidadeAtiva, dataRota, idsDosMotoristas]);
 
   return {
     motoristas,

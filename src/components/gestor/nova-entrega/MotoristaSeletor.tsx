@@ -8,6 +8,7 @@ import { memo, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 
 import { useResponsive } from '@/hooks/useResponsive';
+import { ROTULO_ROTA_EM_OUTRA_LOJA } from '@/lib/motorista/confirmarMotoristaComRotaEmOutraLoja';
 import { ROTULO_NUNCA_ENTROU } from '@/lib/motorista/confirmarMotoristaNuncaEntrou';
 import { plural } from '@/lib/plural';
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -81,6 +82,7 @@ export const MotoristaSeletor = memo(function MotoristaSeletor({
       ) : (
         filteredDrivers.map((motorista) => {
           const isSelecionado = motoristaSelecionado === motorista.id;
+          const rotasEmOutraLoja = motorista.rotasEmOutraLoja ?? 0;
 
           return (
             <TouchableOpacity
@@ -116,6 +118,15 @@ export const MotoristaSeletor = memo(function MotoristaSeletor({
                   <View style={[styles.workloadBadge, styles.inProgressBadge]}>
                     <Text style={[styles.workloadText, styles.inProgressText]}>
                       {ROTULO_NUNCA_ENTROU}
+                    </Text>
+                  </View>
+                )}
+                {rotasEmOutraLoja > 0 && (
+                  <View style={[styles.workloadBadge, styles.inProgressBadge]}>
+                    <Text style={[styles.workloadText, styles.inProgressText]}>
+                      {rotasEmOutraLoja > 1
+                        ? `${ROTULO_ROTA_EM_OUTRA_LOJA} (${rotasEmOutraLoja})`
+                        : ROTULO_ROTA_EM_OUTRA_LOJA}
                     </Text>
                   </View>
                 )}

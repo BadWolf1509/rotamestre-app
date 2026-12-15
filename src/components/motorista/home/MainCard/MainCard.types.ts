@@ -2,6 +2,7 @@
  * MainCard Types - Interfaces and types for MainCard components
  */
 
+import type { OutraRota } from '@/context/route-status/types';
 import { RouteStatus } from '@/context/RouteStatusContext';
 
 // Parada interface - compatible with ParadaData from RouteStatusContext
@@ -50,7 +51,10 @@ export interface MainCardProps {
   currentStop?: Parada | null;
   nextStop?: Parada | null;
   location?: Location | null;
-  pendingRoutesCount?: number;
+  /** As outras rotas do motorista, mostradas abaixo da rota da vez. */
+  outrasRotas?: OutraRota[];
+  /** "Fazer esta primeiro": só oferecido enquanto a rota da vez é pendente. */
+  onPreferirRota?: (rotaId: string) => void | Promise<void>;
   onSwipeLeft?: () => void | Promise<void>;
   onSwipeRight?: (fotoUrl?: string) => void | Promise<void>;
   onPress?: () => void | Promise<void>;

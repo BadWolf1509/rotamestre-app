@@ -61,7 +61,47 @@ describe('rota guardada (stale-if-error, por conta)', () => {
       paradas,
       pendingRoutesCount: 2,
       guardadoEm: 1_700_000_000_000,
+      // Retrato sem a lista (como o da versão anterior): lê como vazia.
+      outrasRotas: [],
     });
+  });
+
+  it('guarda e devolve a lista das outras rotas', async () => {
+    const outrasRotas = [
+      {
+        id: 'r2',
+        unidade_nome: 'Outra loja',
+        data: null,
+        status: 'pendente' as const,
+        created_at: '2026-12-14T08:00:00Z',
+        totalParadas: 3,
+        primeiraParada: 'Rua 2',
+      },
+    ];
+    await gravarRotaGuardada('m1', {
+      route: rota,
+      paradas,
+      pendingRoutesCount: 1,
+      guardadoEm: 5,
+      outrasRotas,
+    });
+
+    await expect(lerRotaGuardada('m1')).resolves.toMatchObject({
+      outrasRotas,
+    });
+  });
+
+  it('retrato antigo, gravado sem outrasRotas, lê outrasRotas: []', async () => {
+    memoria.set(
+      CHAVE_ROTA_GUARDADA,
+      JSON.stringify({
+        userId: 'm1',
+        retrato: { route: rota, paradas, pendingRoutesCount: 0, guardadoEm: 7 },
+      }),
+    );
+
+    const lido = await lerRotaGuardada('m1');
+    expect(lido?.outrasRotas).toEqual([]);
   });
 
   it('retrato de outra conta não responde por esta', async () => {
@@ -98,6 +138,7 @@ describe('rota guardada (stale-if-error, por conta)', () => {
       paradas: [],
       pendingRoutesCount: 0,
       guardadoEm: 2,
+      outrasRotas: [],
     });
     expect(memoria.size).toBe(1);
   });
