@@ -22,8 +22,10 @@ import { memo, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
 
 import { SwipeableRow } from '@/components/SwipeableRow';
+import type { OutraRota } from '@/context/route-status/types';
 import { RouteStatus } from '@/context/RouteStatusContext';
 import { Text } from '@/design-system';
+import { getTodayISO } from '@/lib/dateUtils';
 import { rotuloTipoParada } from '@/lib/motorista/rotuloTipoParada';
 import { paradasDaVisita } from '@/lib/motorista/visitaNoLocal';
 import { useUnistyles } from '@/utils/styles';
@@ -32,6 +34,7 @@ import { ExpirationWarning } from '../ExpirationWarning';
 import { styles } from '../MainCard.styles';
 import { NextStopPreview } from '../NextStopPreview';
 import { filterRealStops } from './MainCard.utils';
+import { OutrasRotas } from './OutrasRotas';
 
 import type { Location, Parada, Rota } from './MainCard.types';
 
@@ -54,6 +57,7 @@ interface MainCardActiveProps {
   onSwipeLeft?: () => void | Promise<void>;
   onSwipeRight?: (fotoUrl?: string) => void | Promise<void>;
   onPress?: () => void | Promise<void>;
+  outrasRotas: OutraRota[];
 }
 
 export const MainCardActive = memo(function MainCardActive({
@@ -68,6 +72,7 @@ export const MainCardActive = memo(function MainCardActive({
   onSwipeLeft,
   onSwipeRight,
   onPress,
+  outrasRotas,
 }: MainCardActiveProps) {
   const { theme } = useUnistyles();
 
@@ -368,6 +373,15 @@ export const MainCardActive = memo(function MainCardActive({
           )}
         </TouchableOpacity>
       </SwipeableRow>
+
+      {/* Outras rotas, só informativas: com a rota da vez em andamento não
+          há troca, então sem "Fazer esta primeiro". Fora do SwipeableRow,
+          para o toque e o gesto da parada não pegarem nesta lista. */}
+      {outrasRotas.length > 0 && (
+        <View style={styles.outrasRotasRodape}>
+          <OutrasRotas rotas={outrasRotas} hoje={getTodayISO()} />
+        </View>
+      )}
     </>
   );
 });

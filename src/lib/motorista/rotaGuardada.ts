@@ -22,7 +22,11 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { ParadaData, RouteData } from '@/context/route-status/types';
+import type {
+  OutraRota,
+  ParadaData,
+  RouteData,
+} from '@/context/route-status/types';
 
 import { lerJsonParaExibir } from '../leituraLocal';
 import { logger } from '../logger';
@@ -37,6 +41,12 @@ export interface RotaGuardada {
   pendingRoutesCount: number;
   /** Epoch (ms) da busca que produziu o retrato. */
   guardadoEm: number;
+  /**
+   * As outras rotas abertas do motorista. Opcional porque o retrato não tem
+   * versão de formato: o gravado antes da lista existir não a traz, e
+   * `lerRotaGuardada` o devolve com `[]`.
+   */
+  outrasRotas?: OutraRota[];
 }
 
 interface Registro {
@@ -107,5 +117,9 @@ export async function lerRotaGuardada(
     null,
     '[RouteStatus] Falha ao ler a rota guardada',
   );
-  return registro?.userId === userId ? registro.retrato : null;
+  if (registro?.userId !== userId) return null;
+  return {
+    ...registro.retrato,
+    outrasRotas: registro.retrato.outrasRotas ?? [],
+  };
 }

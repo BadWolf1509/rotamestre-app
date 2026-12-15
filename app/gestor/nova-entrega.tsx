@@ -29,6 +29,10 @@ import { useDesktopHeaderMenu } from '@/hooks/useDesktopHeaderMenu';
 import { useNovaEntrega } from '@/hooks/useNovaEntrega';
 import { mensagemParadaDuplicada } from '@/hooks/useNovaEntrega.helpers';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useUnidadeAtiva } from '@/hooks/useUnidadeAtiva';
+import { buscarRotasEmOutraLoja } from '@/lib/gestor/rotasEmOutraLoja';
+import { logger } from '@/lib/logger';
+import { confirmarMotoristaComRotaEmOutraLoja } from '@/lib/motorista/confirmarMotoristaComRotaEmOutraLoja';
 import { confirmarMotoristaNuncaEntrou } from '@/lib/motorista/confirmarMotoristaNuncaEntrou';
 import { plural } from '@/lib/plural';
 import { useUnistyles } from '@/utils/styles';
@@ -39,6 +43,8 @@ export default function NovaEntrega() {
   const insets = useSafeAreaInsets();
   const pageMeta = getGestorPageMeta('novaRota');
   const { showConfirm, AlertDialog } = useAlert();
+  // Mesma fonte da loja que o `useMotoristaSelection` usa (provider único).
+  const { unidadeAtiva } = useUnidadeAtiva();
   const [reviewVisible, setReviewVisible] = useState(false);
   const [hasValidCoordinates, setHasValidCoordinates] = useState(false);
 
@@ -188,6 +194,33 @@ export default function NovaEntrega() {
     }
   }, [limparFormulario, showConfirm]);
 
+  // Logo depois de trocar a data (ou no carregamento) a contagem do seletor
+  // ainda é `undefined`: busca só a desse motorista, com a mesma loja e a mesma
+  // data do hook, para o aviso não ser pulado. Falha vira 0 — o aviso nunca
+  // bloqueia o lançamento.
+  const comContagemDeOutraLoja = useCallback(
+    async (driver: typeof selectedDriver) => {
+      if (!driver || driver.rotasEmOutraLoja !== undefined || !unidadeAtiva) {
+        return driver;
+      }
+      try {
+        const mapa = await buscarRotasEmOutraLoja(
+          unidadeAtiva,
+          [driver.id],
+          dataRota,
+        );
+        return { ...driver, rotasEmOutraLoja: mapa.get(driver.id) ?? 0 };
+      } catch (erro) {
+        logger.warn(
+          '[NovaEntrega] Rotas em outra loja indisponíveis na revisão',
+          erro,
+        );
+        return { ...driver, rotasEmOutraLoja: 0 };
+      }
+    },
+    [dataRota, unidadeAtiva],
+  );
+
   const openReview = useCallback(async () => {
     if (!canGenerateRoute) {
       showToast(
@@ -204,9 +237,17 @@ export default function NovaEntrega() {
       'lancar',
     );
     if (!seguir) return;
+    // Rota em aberto em outra loja no mesmo dia: combinar antes de lançar.
+    const seguirOutraLoja = await confirmarMotoristaComRotaEmOutraLoja(
+      showConfirm,
+      await comContagemDeOutraLoja(selectedDriver),
+      'lancar',
+    );
+    if (!seguirOutraLoja) return;
     setReviewVisible(true);
   }, [
     canGenerateRoute,
+    comContagemDeOutraLoja,
     routeValidation.erros,
     selectedDriver,
     showConfirm,

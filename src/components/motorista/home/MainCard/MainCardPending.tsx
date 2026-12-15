@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import type { OutraRota } from '@/context/route-status/types';
 import { Text } from '@/design-system';
+import { getTodayISO } from '@/lib/dateUtils';
 import { formatarDecimal } from '@/lib/formatNumber';
 import { useUnistyles } from '@/utils/styles';
 
@@ -14,13 +16,15 @@ import { ExpirationWarning } from '../ExpirationWarning';
 import { styles } from '../MainCard.styles';
 import { PreRouteChecklist } from '../PreRouteChecklist';
 import { formatEstimatedTime, filterRealStops } from './MainCard.utils';
+import { OutrasRotas } from './OutrasRotas';
 
 import type { Parada, Rota } from './MainCard.types';
 
 interface MainCardPendingProps {
   route: Rota | null;
   paradas: Parada[];
-  pendingRoutesCount: number;
+  outrasRotas: OutraRota[];
+  onPreferirRota?: (rotaId: string) => void | Promise<void>;
   firstStopDistance: {
     isLoading: boolean;
     distanceKm: string;
@@ -32,7 +36,8 @@ interface MainCardPendingProps {
 export const MainCardPending = memo(function MainCardPending({
   route,
   paradas,
-  pendingRoutesCount,
+  outrasRotas,
+  onPreferirRota,
   firstStopDistance,
   onChecklistChange,
 }: MainCardPendingProps) {
@@ -57,21 +62,11 @@ export const MainCardPending = memo(function MainCardPending({
         <ExpirationWarning rotaData={route.data} rotaStatus={route.status} />
       )}
 
-      {/* Nome da empresa + badge de rotas pendentes */}
+      {/* Nome da empresa (as outras rotas aparecem na seção abaixo) */}
       <View style={styles.empresaRow}>
         <Text style={styles.empresa}>
           {route?.unidade_nome || 'Rota Atribuída'}
         </Text>
-        {pendingRoutesCount > 0 && (
-          <View
-            style={[
-              styles.pendingBadge,
-              { backgroundColor: theme.colors.secondary },
-            ]}
-          >
-            <Text style={styles.pendingBadgeText}>+{pendingRoutesCount}</Text>
-          </View>
-        )}
       </View>
 
       {/* Stats inline */}
@@ -137,6 +132,14 @@ export const MainCardPending = memo(function MainCardPending({
           </View>
         </View>
       )}
+
+      {/* Outras rotas: a rota da vez ainda não começou, então dá para trocar.
+          Antes do checklist: o motorista escolhe a rota antes de preenchê-lo. */}
+      <OutrasRotas
+        rotas={outrasRotas}
+        hoje={getTodayISO()}
+        onPreferir={onPreferirRota}
+      />
 
       {/* Checklist Pré-Rota */}
       <PreRouteChecklist onStatusChange={onChecklistChange} />

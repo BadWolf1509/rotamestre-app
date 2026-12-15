@@ -4176,6 +4176,80 @@ Rollback colável no fim do arquivo (devolve também os jobs ao workflow).
 
 ---
 
+### ✅ Migration 95: aviso de rota em outra loja e uma rota em andamento por motorista
+
+**Arquivo:** `20261215090000_rota_em_outra_loja_e_trava_inicio.sql` · **✅ aplicada em 15/12/2026** (pelo `apply_migration`; `schema_migrations.version` alinhado a `20261215090000`). **Sonda depois de aplicada (15/12/2026):** 8/8 OK, desfeita, sem resíduo. **Sonda medida (14/12/2026), antes da correção do caso 8:** controle sem a migration, casos 1 e 6 FALHOU (função inexistente, 42883; a segunda rota iniciava); com o corpo na mesma transação (desfeita), 7/7 OK; produção conferida sem mudança e sem resíduo da sonda. **Remedida após a correção do caso 8 (14/12/2026):** com o corpo na mesma transação (desfeita), 8/8 OK; produção conferida sem mudança e sem resíduo.
+
+**Por quê.** Um motorista com vínculo em duas lojas pode receber, no mesmo dia,
+rotas das duas, e a gestora de uma não vê as rotas da outra: o serviço pode se
+repetir sem que ninguém perceba antes de lançar. E `iniciar_rota` (Migration 88)
+inicia uma rota pendente mesmo com outra rota do mesmo motorista em andamento;
+hoje só a seleção no aparelho impede, e com a fila de rotas do motorista (spec
+`docs/superpowers/specs/2026-12-14-fila-de-rotas-do-motorista-design.md`) outro
+aparelho ou a web podem divergir.
+
+**O que faz.**
+
+- Cria `public.motoristas_com_rota_em_outra_loja(p_unidade_id uuid, p_motoristas
+uuid[], p_data date) RETURNS TABLE (motorista_id uuid, rotas_abertas int)`
+  (`STABLE`, DEFINER, `search_path = ''`, dona `postgres`, sem EXECUTE para
+  PUBLIC/anon, com EXECUTE para `authenticated` e `service_role`). Responde só a
+  gestor ativo de `p_unidade_id`, só para motoristas com vínculo ativo de
+  motorista nessa loja, com até 200 ids. Conta as rotas do motorista em **outra**
+  loja que estão `pendente`/`em_andamento` na data `p_data`, ou `em_andamento` em
+  qualquer data. Devolve só o id e a contagem (motorista com 0 não aparece); fora
+  das regras, devolve vazio, nunca erro.
+- Recria `public.iniciar_rota(uuid)` com o corpo vivo (lido por
+  `pg_get_functiondef` em 14/12/2026) e uma regra a mais, logo depois do teste de
+  situação: rota `pendente` com outra rota do mesmo motorista `em_andamento` (em
+  qualquer loja onde ele tem vínculo ativo) devolve `situacao_mudou` sem mexer
+  em nada. A outra rota só conta se `auth.uid()` tem vínculo ativo
+  (`usuario_unidades.ativo = true`) na loja dela — o mesmo predicado que a
+  função usa para a própria rota: com o vínculo inativo, o motorista não vê nem
+  conclui aquela rota, e ela não deve impedir o início em outra loja. Os retornos seguem
+  os mesmos quatro (`iniciada`, `ja_iniciada`, `situacao_mudou`,
+  `sem_permissao`): o app publicado só trata `situacao_mudou` e `sem_permissao`
+  como recusa e leria qualquer outro texto como "iniciada". Medido em
+  14/12/2026: nenhuma sobreposição de rotas em andamento do mesmo motorista em
+  90 dias, então quem trabalha normalmente não percebe a regra.
+- Antes da regra, `iniciar_rota` pega um `pg_advisory_xact_lock` por motorista
+  (`hashtextextended('iniciar_rota:' || auth.uid()::text, 0)`): em READ
+  COMMITTED, dois inícios simultâneos de rotas diferentes do mesmo motorista
+  passariam os dois pelo teste; com o lock, o segundo espera o primeiro terminar
+  e já vê a rota em andamento.
+- Alcance da regra: ela vale para o início pela RPC `iniciar_rota`. O UPDATE
+  direto `pendente` → `em_andamento` (permitido ao motorista pela Migration 76
+  e usado pelas versões do app anteriores à Migration 88) não passa por ela.
+  Decisão registrada: não há trigger na tabela, porque um trigger mudaria o que
+  as versões antigas do app recebem num UPDATE direto.
+
+**Alternativas.** RPC DEFINER que devolve só a contagem (escolhida) × abrir a
+RLS de `rotas` para a gestora ler as rotas do motorista na outra loja (mostraria
+endereço, cliente e loja, que ela não precisa ver) × aviso só no app do
+motorista (chega tarde: a rota já foi lançada). Para a regra do início:
+`situacao_mudou` no banco (escolhida) × retorno novo (o app publicado o leria
+como sucesso) × índice único parcial de rota `em_andamento` por motorista
+(recusaria com erro em vez de resposta, e travaria também os UPDATEs diretos de
+versões antigas do app, sem mensagem tratada).
+
+**Verificação.** Guarda estática
+`database/__tests__/migration95-rota-em-outra-loja.test.ts`; sonda
+transacional `database/sondas/20261215090000_sonda_migration95.sql` (8 casos
+e uma sanidade, desfeita pelo RAISE; sem a migration, saem FALHOU todos os
+casos — no 8, pelo controle). O caso 8 prova o predicado do vínculo:
+com a rota de M em andamento na loja B, o início da rota pendente de M na loja A
+devolve `situacao_mudou` com o vínculo em B ativo e `iniciada` com ele
+inativo. Rollback
+colável apaga a RPC e restaura o corpo e o COMMENT da Migration 88 em
+`iniciar_rota`.
+
+A sonda da Migration 88 (`database/sondas/20261108123000_sonda_migration88.sql`)
+descreve o estado anterior à M95: depois dela, os casos 1 e 6 daquela sonda
+passam a receber `situacao_mudou`, porque o cenário tem outra rota em andamento
+do mesmo motorista. É o esperado.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de

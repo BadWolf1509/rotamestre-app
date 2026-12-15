@@ -238,12 +238,13 @@ const ERROR_PATTERNS: Array<{
   },
   {
     // Sentinela do `startRoute` (useRouteActions): a RPC `iniciar_rota`
-    // respondeu situacao_mudou ou sem_permissao — a tela estava velha.
+    // respondeu situacao_mudou ou sem_permissao — a tela estava velha, ou
+    // (Migration 95) o motorista já tem outra rota em andamento.
     pattern: /ROTA_NAO_PENDENTE/,
     result: {
       title: 'Rota não pode ser iniciada',
       message:
-        'Esta rota mudou: já foi iniciada, cancelada ou passada para outro motorista. A tela foi atualizada.',
+        'Esta rota mudou: já foi iniciada, cancelada ou passada para outro motorista, ou você já tem outra rota em andamento. A tela foi atualizada.',
       type: 'warning',
       code: 'ROUTE_NOT_PENDING',
     },

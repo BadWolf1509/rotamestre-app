@@ -84,7 +84,8 @@ function MotoristaInicioContent() {
     currentStop,
     nextStop,
     progress,
-    pendingRoutesCount,
+    outrasRotas,
+    preferirRota,
     loading,
     error,
     atualizadoEm,
@@ -515,7 +516,10 @@ function MotoristaInicioContent() {
             currentStop={currentStop}
             nextStop={nextStop}
             location={location}
-            pendingRoutesCount={pendingRoutesCount}
+            outrasRotas={outrasRotas}
+            // "Fazer esta primeiro": useCallback estável do contexto; devolve
+            // a promessa para a seção ignorar toques até a escolha terminar.
+            onPreferirRota={preferirRota}
             onSwipeLeft={handleSkipStop}
             onSwipeRight={handleCompleteStop}
             onPress={handleMainAction}
