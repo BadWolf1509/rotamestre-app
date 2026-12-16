@@ -28,12 +28,46 @@ CREATE TABLE IF NOT EXISTS public.locais_confirmados (
 CREATE INDEX IF NOT EXISTS idx_locais_confirmados_confirmado_por
   ON public.locais_confirmados (confirmado_por);
 
--- 3. updated_at: reaproveita a função das demais tabelas
+-- 3. Gatilhos
+--    updated_at: reaproveita a função das demais tabelas.
 DROP TRIGGER IF EXISTS tr_locais_confirmados_updated_at ON public.locais_confirmados;
 CREATE TRIGGER tr_locais_confirmados_updated_at
   BEFORE UPDATE ON public.locais_confirmados
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
+
+--    Identidade imutável e autor sempre o usuário da sessão. Sem isso, um gestor
+--    ativo de duas lojas moveria a linha de A para B por UPDATE de unidade_id
+--    (USING passa em A, WITH CHECK passa em B): um DELETE disfarçado em A.
+--    Não precisa ser DEFINER: só lê NEW/OLD e auth.uid().
+CREATE OR REPLACE FUNCTION public.locais_confirmados_identidade()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND (
+    NEW.unidade_id IS DISTINCT FROM OLD.unidade_id
+    OR NEW.chave IS DISTINCT FROM OLD.chave
+  ) THEN
+    RAISE EXCEPTION 'LOCAL_CONFIRMADO_IMUTAVEL' USING ERRCODE = 'P0001';
+  END IF;
+
+  IF auth.uid() IS NOT NULL THEN
+    NEW.confirmado_por := auth.uid();
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.locais_confirmados_identidade() FROM PUBLIC, anon;
+
+DROP TRIGGER IF EXISTS tr_locais_confirmados_identidade ON public.locais_confirmados;
+CREATE TRIGGER tr_locais_confirmados_identidade
+  BEFORE INSERT OR UPDATE ON public.locais_confirmados
+  FOR EACH ROW
+  EXECUTE FUNCTION public.locais_confirmados_identidade();
 
 -- 4. RLS: só gestor com vínculo ativo na loja; sem policy de DELETE
 ALTER TABLE public.locais_confirmados ENABLE ROW LEVEL SECURITY;
@@ -54,10 +88,16 @@ CREATE POLICY locais_confirmados_update ON public.locais_confirmados
   USING (public.current_user_is_gestor_of_unidade(unidade_id))
   WITH CHECK (public.current_user_is_gestor_of_unidade(unidade_id));
 
--- 5. Privilégios: nada a anon, sem DELETE
+-- 5. Privilégios por coluna: nada a anon, sem DELETE. confirmado_por, id e as
+--    datas ficam fora: quem os preenche é o banco (default e gatilhos). O upsert
+--    do app (onConflict unidade_id,chave) regrava as colunas do payload, por isso
+--    unidade_id e chave entram no grant; a imutabilidade é do gatilho.
 REVOKE ALL ON public.locais_confirmados FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.locais_confirmados TO authenticated;
-GRANT ALL ON public.locais_confirmados TO service_role;
+GRANT SELECT ON public.locais_confirmados TO authenticated;
+GRANT INSERT (unidade_id, chave, endereco, latitude, longitude)
+  ON public.locais_confirmados TO authenticated;
+GRANT UPDATE (unidade_id, chave, endereco, latitude, longitude)
+  ON public.locais_confirmados TO authenticated;
 
 COMMENT ON TABLE public.locais_confirmados IS
   'Ponto de porta confirmado pelo gestor, por loja e por endereço (chave normalizada). Só gestor ativo da loja acessa; sem DELETE.';
@@ -67,4 +107,5 @@ COMMIT;
 -- ROLLBACK:
 -- BEGIN;
 -- DROP TABLE IF EXISTS public.locais_confirmados;
+-- DROP FUNCTION IF EXISTS public.locais_confirmados_identidade();
 -- COMMIT;
