@@ -28,14 +28,19 @@ type Handler = (...args: unknown[]) => void;
 
 const mockMapa = {
   handlers: new Map<string, Handler>(),
-  instancias: [] as Array<Record<string, jest.Mock>>,
+  instancias: [] as Array<
+    Record<string, jest.Mock> & { handlers: Map<string, Handler> }
+  >,
   centro: { lng: 0, lat: 0 },
 };
 
 jest.mock('maplibre-gl', () => {
   const MockMap = jest.fn().mockImplementation(() => {
+    const handlers = new Map<string, Handler>();
     const mapa = {
+      handlers,
       on: jest.fn((evento: string, handler: Handler) => {
+        handlers.set(evento, handler);
         mockMapa.handlers.set(evento, handler);
       }),
       remove: jest.fn(),
@@ -158,6 +163,46 @@ describe('ConfirmarLocalModal (web)', () => {
 
     tela.rerender(elemento({ visivel: false }));
     expect(mapa().remove).toHaveBeenCalled();
+  });
+
+  it('fechar antes de o estilo resolver não cria o mapa', async () => {
+    const estilo = jest.requireMock<{ getOpenFreeMapStyle: jest.Mock }>(
+      '@/lib/openFreeMapStyle',
+    );
+    let resolver: (valor: string) => void = () => {};
+    estilo.getOpenFreeMapStyle.mockReturnValueOnce(
+      new Promise<string>((r) => {
+        resolver = r;
+      }),
+    );
+    const tela = render(elemento(), { createNodeMock: () => ({}) });
+
+    tela.rerender(elemento({ visivel: false }));
+    await act(async () => {
+      resolver('mock-style-url');
+    });
+
+    expect(MockMap).not.toHaveBeenCalled();
+  });
+
+  it('error tardio do mapa anterior não derruba o mapa novo', async () => {
+    const tela = await renderizar();
+    const mapaA = mapa();
+
+    tela.rerender(elemento({ visivel: false }));
+    tela.rerender(elemento());
+    await act(async () => {});
+    const mapaB = mapa();
+    expect(mapaB).not.toBe(mapaA);
+
+    jest.spyOn(logger, 'error').mockImplementation(() => {});
+    act(() => {
+      mapaA.handlers.get('error')?.({ error: new Error('estilo') });
+    });
+
+    expect(mapaB.remove).not.toHaveBeenCalled();
+    expect(tela.queryByText('Mapa indisponível')).toBeNull();
+    expect(tela.getByTestId('mapa-web-carregando')).toBeTruthy();
   });
 
   it('ao reabrir com outro ponto, recentra', async () => {

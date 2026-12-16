@@ -87,6 +87,9 @@ export function ConfirmarLocalModal({
         });
 
         mapa.on('error', (e) => {
+          // Error tardio de um mapa já removido (janela fechada ou reaberta)
+          // não pode derrubar o mapa atual.
+          if (cancelado || mapaRef.current !== mapa) return;
           // Tile, sprite ou glifo faltando não impedem o mapa; depois do
           // load, nada mais é fatal.
           if (carregou || erroNaoFatalDoMapa(e)) {
@@ -141,10 +144,9 @@ export function ConfirmarLocalModal({
       </Text>
       <Text style={styles.instrucao}>Arraste o mapa até a porta</Text>
       <View style={styles.mapa} testID="confirmar-local-mapa">
-        <div
-          ref={containerRef}
-          style={{ width: '100%', height: ALTURA_DO_MAPA }}
-        />
+        {/* Ocupa a caixa interna (sem a borda), a mesma em que o pino se
+            centra: com 360 px fixos, a borda deixava a ponta 1 px acima. */}
+        <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
         {erro ? (
           <View style={styles.sobreposicao}>
             <Text style={styles.textoSobreposicao}>{erro}</Text>
