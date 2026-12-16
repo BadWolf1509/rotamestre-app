@@ -546,6 +546,35 @@ describe('useEditStopForm: validação Zod e erro cruzado (G14)', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it('Ajustar no mapa com endereço inalterado grava o ponto novo', async () => {
+    const cadeia = cadeiaUpdate({ data: [{ id: 'p1' }], error: null });
+    mockFrom.mockImplementation((tabela: string) =>
+      tabela === 'paradas'
+        ? { update: cadeia.update }
+        : { insert: jest.fn().mockResolvedValue({ error: null }) },
+    );
+    const { result, onSave } = montar();
+
+    await act(async () => {
+      await result.current.local.confirmar(parada.endereco, {
+        latitude: -7.105,
+        longitude: -34.805,
+      });
+    });
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(cadeia.update).toHaveBeenCalledTimes(1);
+    expect(cadeia.update.mock.calls[0][0]).toMatchObject({
+      endereco: parada.endereco,
+      latitude: -7.105,
+      longitude: -34.805,
+    });
+    expect(geocode).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it('sugestão aproximada bloqueia o salvar até confirmar no mapa', async () => {
     const { result, onSave } = montar();
 
