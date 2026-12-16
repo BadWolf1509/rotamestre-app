@@ -203,6 +203,21 @@ describe('geocodingService.resolverSugestao', () => {
       expect(mockGetPlaceDetails).toHaveBeenCalledTimes(1);
     });
 
+    it('dígito no nome da rua conta como número: sem nova busca, aproximada', async () => {
+      // Decisão fixada: "sem número" é "sem dígito". "Rua 7 de Setembro" não
+      // faz a busca com o 430, e o detalhe sem número a deixa aproximada.
+      mockGetPlaceDetails.mockResolvedValue(detalhe(''));
+
+      const r = await geocodingService.resolverSugestao(
+        sugestaoGoogle('Rua 7 de Setembro - Centro', 'rua-7'),
+        opcoes,
+      );
+
+      expect(mockBuscarSugestoes).not.toHaveBeenCalled();
+      expect(mockGetPlaceDetails).toHaveBeenCalledWith('rua-7', 'sessao');
+      expect(r?.precisao).toBe('aproximada');
+    });
+
     it('descrição que já tem número não faz nova busca', async () => {
       mockGetPlaceDetails.mockResolvedValue(detalhe('592'));
       await geocodingService.resolverSugestao(

@@ -40,6 +40,7 @@ describe('LocalDaParada', () => {
     expect(getByText('Ajustar no mapa')).toBeTruthy();
     expect(queryByText('Local confirmado')).toBeNull();
     expect(queryByText('Localização aproximada')).toBeNull();
+    expect(queryByText('Confirmar no mapa')).toBeNull();
   });
 
   it('confirmada mostra o selo e o link', () => {
