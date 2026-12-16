@@ -243,4 +243,63 @@ describe('AddressAutocomplete: precisão e memória da loja', () => {
       'aproximada',
     );
   });
+
+  it('com a memória pendente: a lista some e a carga aparece antes da resposta', async () => {
+    let resolver: (p: typeof PONTO | null) => void = () => {};
+    (buscarLocalConfirmado as jest.Mock).mockReturnValue(
+      new Promise((r) => {
+        resolver = r;
+      }),
+    );
+    (geocodingService.autocomplete as jest.Mock).mockResolvedValue([
+      sugestaoGoogle,
+    ]);
+    const onSelectAddress = jest.fn();
+    const TelaComEstado = () => {
+      const [value, setValue] = useState('');
+      return (
+        <AddressAutocomplete
+          value={value}
+          onChangeText={setValue}
+          onSelectAddress={onSelectAddress}
+          unidadeId="u1"
+        />
+      );
+    };
+    const {
+      getByPlaceholderText,
+      findAllByTestId,
+      queryAllByTestId,
+      queryByText,
+    } = render(<TelaComEstado />);
+    const input = getByPlaceholderText('Endereço ou CEP');
+    fireEvent(input, 'focus');
+    fireEvent.changeText(input, 'Rua Google');
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    const [item] = await findAllByTestId('suggestion-item');
+    await act(async () => {
+      fireEvent.press(item);
+    });
+
+    expect(buscarLocalConfirmado).toHaveBeenCalledTimes(1);
+    expect(queryAllByTestId('suggestion-item')).toHaveLength(0);
+    expect(queryByText('Obtendo localização...')).toBeTruthy();
+    expect(onSelectAddress).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolver(PONTO);
+    });
+
+    expect(onSelectAddress).toHaveBeenCalledTimes(1);
+    expect(onSelectAddress).toHaveBeenCalledWith(
+      expect.any(String),
+      'ChIJabc',
+      PONTO,
+      undefined,
+      'confirmada',
+    );
+    expect(queryByText('Obtendo localização...')).toBeNull();
+  });
 });

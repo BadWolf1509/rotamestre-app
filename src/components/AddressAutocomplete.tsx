@@ -310,101 +310,107 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
         }
       }
 
-      // Memória da loja: um local já confirmado vale mais que qualquer
-      // geocodificação e poupa a chamada ao Google.
-      if (unidadeId) {
-        const confirmado = await buscarLocalConfirmado(unidadeId, finalAddress);
-        if (confirmado) {
-          onSelectAddress(
-            finalAddress,
-            suggestion.place_id,
-            confirmado,
-            undefined,
-            'confirmada',
-          );
-          setSuggestions([]);
-          setShowSuggestions(false);
-          Keyboard?.dismiss?.();
-          return;
-        }
-      }
-
-      // Se já tem coordenadas, usar diretamente
-      if (suggestion.coordinates) {
-        const dadosDoEndereco: DadosDeEnderecoDaSugestao = {
-          cidade: suggestion.cidade,
-          estado: suggestion.estado,
-          cep: suggestion.cep,
-        };
-        const trouxeDados = Boolean(
-          dadosDoEndereco.cidade ||
-          dadosDoEndereco.estado ||
-          dadosDoEndereco.cep,
-        );
-        onSelectAddress(
-          finalAddress,
-          suggestion.place_id,
-          suggestion.coordinates,
-          trouxeDados ? dadosDoEndereco : undefined,
-          'aproximada',
-        );
-        setSuggestions([]);
-        setShowSuggestions(false);
-        Keyboard?.dismiss?.();
-        return;
-      }
-
-      // Se precisa buscar coordenadas (Google ou ViaCEP)
-      if (suggestion.needsCoordinates) {
+      // Daqui em diante pode haver espera de rede (memória da loja, Google):
+      // a lista fecha e a carga aparece ANTES de qualquer await, para um
+      // segundo toque não disparar outra seleção.
+      const vaiAguardar =
+        Boolean(unidadeId) ||
+        (!suggestion.coordinates && Boolean(suggestion.needsCoordinates));
+      if (vaiAguardar) {
         setIsFetchingCoords(true);
         setSuggestions([]);
         setShowSuggestions(false);
-
-        try {
-          const resolvida = await geocodingService.resolverSugestao(
-            suggestion,
-            {
-              sessionToken: sessaoPlaces,
-              numeroDigitado: numberFromInput ?? undefined,
-              descricaoComNumero: finalAddress,
-              locationBias,
-            },
-          );
-          if (resolvida) {
-            // Com número, o Google pode devolver a descrição completa da porta.
-            const enderecoFinal =
-              resolvida.precisao === 'exata' && numberFromInput
-                ? resolvida.descricao
-                : finalAddress;
-            onSelectAddress(
-              enderecoFinal,
-              suggestion.place_id,
-              resolvida.coordenadas,
-              undefined,
-              resolvida.precisao,
-            );
-          } else {
-            onSelectAddress(finalAddress, suggestion.place_id, undefined);
-          }
-        } catch (error) {
-          logger.error(
-            '[AddressAutocomplete] Erro ao obter coordenadas:',
-            error,
-          );
-          // Mesmo sem coordenadas, retorna o endereço
-          onSelectAddress(finalAddress, suggestion.place_id, undefined);
-        } finally {
-          setIsFetchingCoords(false);
-          Keyboard?.dismiss?.();
-        }
-        return;
       }
 
-      // Fallback: retorna sem coordenadas
-      onSelectAddress(finalAddress, suggestion.place_id, undefined);
-      setSuggestions([]);
-      setShowSuggestions(false);
-      Keyboard?.dismiss?.();
+      try {
+        // Memória da loja: um local já confirmado vale mais que qualquer
+        // geocodificação e poupa a chamada ao Google.
+        if (unidadeId) {
+          const confirmado = await buscarLocalConfirmado(
+            unidadeId,
+            finalAddress,
+          );
+          if (confirmado) {
+            onSelectAddress(
+              finalAddress,
+              suggestion.place_id,
+              confirmado,
+              undefined,
+              'confirmada',
+            );
+            return;
+          }
+        }
+
+        // Se já tem coordenadas, usar diretamente
+        if (suggestion.coordinates) {
+          const dadosDoEndereco: DadosDeEnderecoDaSugestao = {
+            cidade: suggestion.cidade,
+            estado: suggestion.estado,
+            cep: suggestion.cep,
+          };
+          const trouxeDados = Boolean(
+            dadosDoEndereco.cidade ||
+            dadosDoEndereco.estado ||
+            dadosDoEndereco.cep,
+          );
+          onSelectAddress(
+            finalAddress,
+            suggestion.place_id,
+            suggestion.coordinates,
+            trouxeDados ? dadosDoEndereco : undefined,
+            'aproximada',
+          );
+          return;
+        }
+
+        // Se precisa buscar coordenadas (Google ou ViaCEP)
+        if (suggestion.needsCoordinates) {
+          try {
+            const resolvida = await geocodingService.resolverSugestao(
+              suggestion,
+              {
+                sessionToken: sessaoPlaces,
+                numeroDigitado: numberFromInput ?? undefined,
+                descricaoComNumero: finalAddress,
+                locationBias,
+              },
+            );
+            if (resolvida) {
+              // Com número, o Google pode devolver a descrição completa da porta.
+              const enderecoFinal =
+                resolvida.precisao === 'exata' && numberFromInput
+                  ? resolvida.descricao
+                  : finalAddress;
+              onSelectAddress(
+                enderecoFinal,
+                suggestion.place_id,
+                resolvida.coordenadas,
+                undefined,
+                resolvida.precisao,
+              );
+            } else {
+              onSelectAddress(finalAddress, suggestion.place_id, undefined);
+            }
+          } catch (error) {
+            logger.error(
+              '[AddressAutocomplete] Erro ao obter coordenadas:',
+              error,
+            );
+            // Mesmo sem coordenadas, retorna o endereço
+            onSelectAddress(finalAddress, suggestion.place_id, undefined);
+          }
+          return;
+        }
+
+        // Fallback: retorna sem coordenadas
+        onSelectAddress(finalAddress, suggestion.place_id, undefined);
+      } finally {
+        setSuggestions([]);
+        setShowSuggestions(false);
+        if (vaiAguardar) setIsFetchingCoords(false);
+        Keyboard?.dismiss?.();
+      }
     },
     [onSelectAddress, extractNumberFromInput, unidadeId, locationBias],
   );
