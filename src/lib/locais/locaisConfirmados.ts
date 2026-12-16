@@ -4,6 +4,9 @@
  *
  * O upsert manda SÓ as cinco colunas que `authenticated` pode gravar
  * (`confirmado_por`, `id` e datas ficam por conta do banco; mandá-las dá 42501).
+ *
+ * Nenhuma das duas funções lança: falha da memória nunca pode travar o
+ * cadastro da parada.
  */
 import { logger } from '@/lib/logger';
 import { supabase } from '@/lib/supabase';
@@ -11,27 +14,39 @@ import type { Coordenadas } from '@/types/endereco';
 
 import { chaveDoLocal } from './localDaParada';
 
+// numeric pode chegar como string; null/''/texto não viram (0, 0).
+function paraNumero(valor: unknown): number | null {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
+  if (typeof valor !== 'string' || valor.trim() === '') return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
 export async function buscarLocalConfirmado(
   unidadeId: string,
   endereco: string,
 ): Promise<Coordenadas | null> {
   if (!unidadeId) return null;
-  const { data, error } = await supabase
-    .from('locais_confirmados')
-    .select('latitude, longitude')
-    .eq('unidade_id', unidadeId)
-    .eq('chave', chaveDoLocal(endereco))
-    .maybeSingle();
-  if (error) {
-    logger.warn('Falha ao buscar o local confirmado', error);
+  try {
+    const { data, error } = await supabase
+      .from('locais_confirmados')
+      .select('latitude, longitude')
+      .eq('unidade_id', unidadeId)
+      .eq('chave', chaveDoLocal(endereco))
+      .maybeSingle();
+    if (error) {
+      logger.warn('Falha ao buscar o local confirmado', error);
+      return null;
+    }
+    if (!data) return null;
+    const latitude = paraNumero(data.latitude);
+    const longitude = paraNumero(data.longitude);
+    if (latitude === null || longitude === null) return null;
+    return { latitude, longitude };
+  } catch (erro) {
+    logger.warn('Falha ao buscar o local confirmado', erro);
     return null;
   }
-  if (!data) return null;
-  // numeric pode chegar como string
-  const latitude = Number(data.latitude);
-  const longitude = Number(data.longitude);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  return { latitude, longitude };
 }
 
 export async function guardarLocalConfirmado(
@@ -40,19 +55,24 @@ export async function guardarLocalConfirmado(
   coordenadas: Coordenadas,
 ): Promise<boolean> {
   if (!unidadeId) return false;
-  const { error } = await supabase.from('locais_confirmados').upsert(
-    {
-      unidade_id: unidadeId,
-      chave: chaveDoLocal(endereco),
-      endereco,
-      latitude: coordenadas.latitude,
-      longitude: coordenadas.longitude,
-    },
-    { onConflict: 'unidade_id,chave' },
-  );
-  if (error) {
-    logger.warn('Falha ao guardar o local confirmado', error);
+  try {
+    const { error } = await supabase.from('locais_confirmados').upsert(
+      {
+        unidade_id: unidadeId,
+        chave: chaveDoLocal(endereco),
+        endereco,
+        latitude: coordenadas.latitude,
+        longitude: coordenadas.longitude,
+      },
+      { onConflict: 'unidade_id,chave' },
+    );
+    if (error) {
+      logger.warn('Falha ao guardar o local confirmado', error);
+      return false;
+    }
+    return true;
+  } catch (erro) {
+    logger.warn('Falha ao guardar o local confirmado', erro);
     return false;
   }
-  return true;
 }

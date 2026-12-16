@@ -76,6 +76,21 @@ describe('buscarLocalConfirmado', () => {
     expect(mockEq).toHaveBeenCalledWith('chave', chaveDoLocal(ENDERECO));
   });
 
+  it('devolve null e avisa quando o client lança', async () => {
+    mockMaybeSingle.mockRejectedValue(new Error('rede'));
+    await expect(buscarLocalConfirmado('u1', ENDERECO)).resolves.toBeNull();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['latitude nula', { latitude: null, longitude: -34.8 }],
+    ['longitude vazia', { latitude: -7.1, longitude: '' }],
+    ['latitude não numérica', { latitude: 'abc', longitude: -34.8 }],
+  ])('devolve null com %s (nunca o ponto falso 0,0)', async (_nome, data) => {
+    mockMaybeSingle.mockResolvedValue({ data, error: null });
+    await expect(buscarLocalConfirmado('u1', ENDERECO)).resolves.toBeNull();
+  });
+
   it('unidadeId vazio devolve null sem consultar', async () => {
     await expect(buscarLocalConfirmado('', ENDERECO)).resolves.toBeNull();
     expect(mockFrom).not.toHaveBeenCalled();
@@ -112,6 +127,14 @@ describe('guardarLocalConfirmado', () => {
 
   it('devolve false e registra aviso quando o client devolve erro', async () => {
     mockUpsert.mockResolvedValue({ error: { message: 'negado' } });
+    await expect(
+      guardarLocalConfirmado('u1', ENDERECO, coordenadas),
+    ).resolves.toBe(false);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('devolve false e avisa quando o client lança', async () => {
+    mockUpsert.mockRejectedValue(new Error('rede'));
     await expect(
       guardarLocalConfirmado('u1', ENDERECO, coordenadas),
     ).resolves.toBe(false);
