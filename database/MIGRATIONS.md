@@ -4258,8 +4258,8 @@ do mesmo motorista. É o esperado.
 **Arquivo:** `20261215180000_locais_confirmados.sql` · **⏳ ainda não aplicada** (revisão de RLS e sonda transacional pendentes).
 
 **Por quê.** O app passa a lembrar, por loja, o ponto de porta que o gestor
-confirmou para cada endereço (spec `docs/superpowers/specs/` da confirmação do
-local da parada).
+confirmou para cada endereço (spec
+`docs/superpowers/specs/2026-12-15-confirmar-local-da-parada-design.md`).
 
 **O que faz.** Cria `public.locais_confirmados` (`unidade_id`, `chave` normalizada
 do endereço, `endereco`, `latitude`, `longitude`, `confirmado_por` com default
@@ -4267,7 +4267,13 @@ do endereço, `endereco`, `latitude`, `longitude`, `confirmado_por` com default
 FK `confirmado_por` e gatilho de `updated_at` com `update_updated_at_column()`.
 RLS ligado com `locais_confirmados_select`, `_insert` e `_update` (USING e WITH
 CHECK) por `current_user_is_gestor_of_unidade(unidade_id)`; **sem policy de
-DELETE**, GRANT `select, insert, update` só a `authenticated`, nada a `anon`.
+DELETE**. Privilégios por coluna a `authenticated`: `SELECT` na tabela;
+`INSERT` e `UPDATE` só em `(unidade_id, chave, endereco, latitude, longitude)`
+(o upsert do app regrava essas colunas, por isso `unidade_id`/`chave` entram);
+nada a `anon`, nada a `service_role`. Gatilho `BEFORE UPDATE` recusa mudar
+`unidade_id` ou `chave` (P0001 `LOCAL_CONFIRMADO_IMUTAVEL`), o que impede o
+gestor de duas lojas de mover a linha de A para B (um DELETE disfarçado), e
+`BEFORE INSERT OR UPDATE` grava `confirmado_por := auth.uid()` (fora dos grants).
 
 ---
 
