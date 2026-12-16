@@ -9,6 +9,8 @@
  * evento `load` do maplibre é disparado à mão.
  */
 
+import { clearImmediate, setImmediate } from 'timers';
+
 import { act, fireEvent, render } from '@testing-library/react-native';
 import * as maplibregl from 'maplibre-gl';
 import React from 'react';
@@ -56,6 +58,11 @@ jest.mock('maplibre-gl', () => {
 import { ConfirmarLocalModal } from '../ConfirmarLocalModal.web';
 
 import type { ConfirmarLocalModalProps } from '../types';
+
+// O jsdom não tem set/clearImmediate, e o TouchableOpacity do botão do
+// DesktopModal anima a opacidade quando `disabled` muda — o helper de
+// animação do RN os chama ao soltar o nó animado.
+Object.assign(globalThis, { setImmediate, clearImmediate });
 
 const MockMap = maplibregl.Map as unknown as jest.Mock;
 const INICIAL = { latitude: -7.115, longitude: -34.863 };
@@ -132,16 +139,26 @@ describe('ConfirmarLocalModal (web)', () => {
     });
   });
 
-  it('com o mapa indisponível, confirma o ponto inicial', async () => {
+  it('com o mapa indisponível, não confirma o ponto que o gestor não viu', async () => {
     jest.spyOn(logger, 'error').mockImplementation(() => {});
     const tela = await renderizar();
     act(() => {
       mockMapa.handlers.get('error')?.({ error: new Error('estilo') });
     });
+    expect(tela.getByText('Mapa indisponível')).toBeTruthy();
 
     fireEvent.press(tela.getByText('Confirmar local'));
 
-    expect(onConfirmar).toHaveBeenCalledWith(INICIAL);
+    expect(onConfirmar).not.toHaveBeenCalled();
+  });
+
+  it('enquanto o mapa carrega, não confirma', async () => {
+    const tela = await renderizar();
+    expect(tela.getByTestId('mapa-web-carregando')).toBeTruthy();
+
+    fireEvent.press(tela.getByText('Confirmar local'));
+
+    expect(onConfirmar).not.toHaveBeenCalled();
   });
 
   it('Cancelar chama onCancelar e não confirma', async () => {

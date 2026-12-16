@@ -6,7 +6,9 @@
  * `getOpenFreeMapStyle()`, `configureMaplibreWorker()` antes do
  * `new maplibregl.Map`, `mapa-web-carregando` até o `load` e `remove()` na
  * limpeza. O mapa só existe com a janela aberta: cada abertura cria um,
- * centrado em `inicial`. Sem mapa (erro antes do `load`), confirma `inicial`.
+ * centrado em `inicial`. "Confirmar local" só habilita depois do `load`:
+ * carregando ou com o mapa indisponível, o gestor não viu ponto nenhum, e
+ * confirmar `inicial` (o centro da rua) o gravaria como porta confirmada.
  *
  * A variante nativa é `ConfirmarLocalModal.tsx`.
  */
@@ -123,12 +125,9 @@ export function ConfirmarLocalModal({
 
   const confirmar = useCallback(() => {
     const centro = mapaRef.current?.getCenter();
-    onConfirmar(
-      centro
-        ? { latitude: centro.lat, longitude: centro.lng }
-        : { latitude, longitude },
-    );
-  }, [onConfirmar, latitude, longitude]);
+    if (!centro) return;
+    onConfirmar({ latitude: centro.lat, longitude: centro.lng });
+  }, [onConfirmar]);
 
   return (
     <DesktopModal
@@ -136,7 +135,11 @@ export function ConfirmarLocalModal({
       onClose={onCancelar}
       title="Local da parada"
       maxWidth={560}
-      primaryButton={{ text: 'Confirmar local', onPress: confirmar }}
+      primaryButton={{
+        text: 'Confirmar local',
+        onPress: confirmar,
+        disabled: !carregado || erro !== null,
+      }}
       secondaryButton={{ text: 'Cancelar', onPress: onCancelar }}
     >
       <Text style={styles.endereco} numberOfLines={2}>

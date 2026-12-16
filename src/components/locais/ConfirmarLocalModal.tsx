@@ -6,11 +6,15 @@
  * em `inicial` a cada abertura. O mapa só monta com a janela aberta, e a
  * `key` pelo ponto inicial o remonta (recentrado) se ele mudar.
  *
+ * "Confirmar local" só habilita depois do `onDidFinishLoadingMap` do mapa
+ * montado: antes disso (ou se o estilo falhar) o gestor não viu ponto nenhum,
+ * e confirmar `inicial` (o centro da rua) o gravaria como porta confirmada.
+ *
  * A variante web é `ConfirmarLocalModal.web.tsx`.
  */
 
 import * as MapLibreGL from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View, type NativeSyntheticEvent } from 'react-native';
 
 import { DesktopModal } from '@/design-system';
@@ -35,11 +39,20 @@ export function ConfirmarLocalModal({
 }: ConfirmarLocalModalProps) {
   const { latitude, longitude } = inicial;
   const centroRef = useRef<Coordenadas>({ latitude, longitude });
+  const chaveDoMapa = `${latitude},${longitude}`;
+  // Chave do mapa que terminou de carregar: o mapa remontado por outro ponto
+  // inicial não herda o "carregado" do anterior.
+  const [mapaCarregado, setMapaCarregado] = useState<string | null>(null);
 
   // Cada abertura (ou ponto inicial novo) esquece o arrasto anterior.
   useEffect(() => {
     if (visivel) centroRef.current = { latitude, longitude };
+    else setMapaCarregado(null);
   }, [visivel, latitude, longitude]);
+
+  const aoCarregarMapa = useCallback(() => {
+    setMapaCarregado(chaveDoMapa);
+  }, [chaveDoMapa]);
 
   const cameraInicial = useMemo<InitialViewState>(
     () => ({
@@ -67,7 +80,11 @@ export function ConfirmarLocalModal({
       onClose={onCancelar}
       title="Local da parada"
       maxWidth={560}
-      primaryButton={{ text: 'Confirmar local', onPress: confirmar }}
+      primaryButton={{
+        text: 'Confirmar local',
+        onPress: confirmar,
+        disabled: !visivel || mapaCarregado !== chaveDoMapa,
+      }}
       secondaryButton={{ text: 'Cancelar', onPress: onCancelar }}
     >
       <Text style={styles.endereco} numberOfLines={2}>
@@ -77,13 +94,14 @@ export function ConfirmarLocalModal({
       <View style={styles.mapa} testID="confirmar-local-mapa">
         {visivel && (
           <MapLibreGL.Map
-            key={`${latitude},${longitude}`}
+            key={chaveDoMapa}
             style={styles.mapaPreenchido}
             mapStyle={OPENFREEMAP_STYLE_URL}
             logo={false}
             attribution
             compass={false}
             onRegionDidChange={aoTerminarArrasto}
+            onDidFinishLoadingMap={aoCarregarMapa}
           >
             <MapLibreGL.Camera initialViewState={cameraInicial} />
           </MapLibreGL.Map>

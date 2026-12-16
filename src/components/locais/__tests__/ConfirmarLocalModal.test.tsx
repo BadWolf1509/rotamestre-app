@@ -3,7 +3,8 @@
  *
  * O mock do `@maplibre/maplibre-react-native` (jest.setup.js) desenha o `Map`
  * como uma View com testID `map-view` e repassa as props: o
- * `onRegionDidChange` é disparado à mão, como o SDK faz ao fim do arrasto.
+ * `onRegionDidChange` é disparado à mão, como o SDK faz ao fim do arrasto, e o
+ * `onDidFinishLoadingMap`, como o SDK faz quando o mapa carrega.
  */
 
 import { fireEvent, render } from '@testing-library/react-native';
@@ -29,6 +30,12 @@ function renderizar(props: Partial<ConfirmarLocalModalProps> = {}) {
     />,
   );
   return { ...tela, onConfirmar, onCancelar };
+}
+
+function carregarMapa(tela: ReturnType<typeof render>) {
+  fireEvent(tela.getByTestId('map-view'), 'didFinishLoadingMap', {
+    nativeEvent: null,
+  });
 }
 
 function arrastarAte(
@@ -66,8 +73,17 @@ describe('ConfirmarLocalModal (nativo)', () => {
     });
   });
 
-  it('sem arrastar, confirma o ponto inicial', () => {
+  it('enquanto o mapa não carregou, não confirma o ponto que o gestor não viu', () => {
     const tela = renderizar();
+
+    fireEvent.press(tela.getByText('Confirmar local'));
+
+    expect(tela.onConfirmar).not.toHaveBeenCalled();
+  });
+
+  it('com o mapa carregado e sem arrastar, confirma o ponto inicial', () => {
+    const tela = renderizar();
+    carregarMapa(tela);
 
     fireEvent.press(tela.getByText('Confirmar local'));
 
@@ -76,6 +92,7 @@ describe('ConfirmarLocalModal (nativo)', () => {
 
   it('depois de arrastar, confirma o centro do mapa', () => {
     const tela = renderizar();
+    carregarMapa(tela);
 
     arrastarAte(tela, [-34.8, -7.1]);
     fireEvent.press(tela.getByText('Confirmar local'));
@@ -104,6 +121,7 @@ describe('ConfirmarLocalModal (nativo)', () => {
 
   it('ao reabrir com outro ponto, recentra e esquece o arrasto anterior', () => {
     const tela = renderizar();
+    carregarMapa(tela);
     arrastarAte(tela, [-34.8, -7.1]);
 
     const outro = { latitude: -7.2, longitude: -34.9 };
@@ -116,6 +134,9 @@ describe('ConfirmarLocalModal (nativo)', () => {
       <ConfirmarLocalModal {...props} visivel={false} inicial={outro} />,
     );
     tela.rerender(<ConfirmarLocalModal {...props} visivel inicial={outro} />);
+    fireEvent.press(tela.getByText('Confirmar local'));
+    expect(tela.onConfirmar).not.toHaveBeenCalled();
+    carregarMapa(tela);
 
     expect(tela.getByTestId('map-camera').props.initialViewState).toEqual({
       center: [outro.longitude, outro.latitude],
