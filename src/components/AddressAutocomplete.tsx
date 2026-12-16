@@ -18,6 +18,8 @@ import {
   type DadosDeEnderecoDaSugestao,
   type UnifiedPlaceSuggestion,
 } from '@/lib/geocoding';
+import { buscarLocalConfirmado } from '@/lib/locais/locaisConfirmados';
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import { logger } from '@/lib/logger';
 import { gerarUuid } from '@/lib/uuid';
 import type { Coordenadas } from '@/types/endereco';
@@ -42,12 +44,16 @@ interface AddressAutocompleteProps {
    * @param coordinates - Coordenadas do local (Photon retorna automaticamente)
    * @param dadosDoEndereco - Cidade/UF/CEP que a própria sugestão trouxe
    *   (Photon); só vem quando a sugestão sabe algum deles
+   * @param precisao - Quão confiável é o ponto: `confirmada` (memória da
+   *   loja), `exata` (Google com número) ou `aproximada`. Ausente quando
+   *   não veio coordenada.
    */
   onSelectAddress: (
     address: string,
     placeId: string,
     coordinates?: Coordenadas,
     dadosDoEndereco?: DadosDeEnderecoDaSugestao,
+    precisao?: PrecisaoDoLocal,
   ) => void;
   placeholder?: string;
   error?: string;
@@ -59,6 +65,11 @@ interface AddressAutocompleteProps {
    * Útil para priorizar endereços na região da unidade do usuário.
    */
   locationBias?: Coordenadas;
+  /**
+   * Loja ativa: com ela, a escolha consulta antes os locais já confirmados
+   * pela loja e, se achar, não chama o Google.
+   */
+  unidadeId?: string;
   /** Whether the field is required (adds aria-required for screen readers) */
   required?: boolean;
   /** Ref do formulário para foco automático no primeiro erro. */
@@ -87,6 +98,7 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
   multiline = false,
   compact,
   locationBias,
+  unidadeId,
   required = false,
   inputRef: externalInputRef,
 }: AddressAutocompleteProps) {
@@ -298,6 +310,25 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
         }
       }
 
+      // Memória da loja: um local já confirmado vale mais que qualquer
+      // geocodificação e poupa a chamada ao Google.
+      if (unidadeId) {
+        const confirmado = await buscarLocalConfirmado(unidadeId, finalAddress);
+        if (confirmado) {
+          onSelectAddress(
+            finalAddress,
+            suggestion.place_id,
+            confirmado,
+            undefined,
+            'confirmada',
+          );
+          setSuggestions([]);
+          setShowSuggestions(false);
+          Keyboard?.dismiss?.();
+          return;
+        }
+      }
+
       // Se já tem coordenadas, usar diretamente
       if (suggestion.coordinates) {
         const dadosDoEndereco: DadosDeEnderecoDaSugestao = {
@@ -315,6 +346,7 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
           suggestion.place_id,
           suggestion.coordinates,
           trouxeDados ? dadosDoEndereco : undefined,
+          'aproximada',
         );
         setSuggestions([]);
         setShowSuggestions(false);
@@ -329,15 +361,31 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
         setShowSuggestions(false);
 
         try {
-          const coords = await geocodingService.getCoordinates(
+          const resolvida = await geocodingService.resolverSugestao(
             suggestion,
-            sessaoPlaces,
+            {
+              sessionToken: sessaoPlaces,
+              numeroDigitado: numberFromInput ?? undefined,
+              descricaoComNumero: finalAddress,
+              locationBias,
+            },
           );
-          onSelectAddress(
-            finalAddress,
-            suggestion.place_id,
-            coords || undefined,
-          );
+          if (resolvida) {
+            // Com número, o Google pode devolver a descrição completa da porta.
+            const enderecoFinal =
+              resolvida.precisao === 'exata' && numberFromInput
+                ? resolvida.descricao
+                : finalAddress;
+            onSelectAddress(
+              enderecoFinal,
+              suggestion.place_id,
+              resolvida.coordenadas,
+              undefined,
+              resolvida.precisao,
+            );
+          } else {
+            onSelectAddress(finalAddress, suggestion.place_id, undefined);
+          }
         } catch (error) {
           logger.error(
             '[AddressAutocomplete] Erro ao obter coordenadas:',
@@ -358,7 +406,7 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
       setShowSuggestions(false);
       Keyboard?.dismiss?.();
     },
-    [onSelectAddress, extractNumberFromInput],
+    [onSelectAddress, extractNumberFromInput, unidadeId, locationBias],
   );
 
   const handleClearInput = useCallback(() => {
@@ -753,6 +801,7 @@ export const AddressAutocomplete = React.memo(
       prevProps.multiline === nextProps.multiline &&
       prevProps.compact === nextProps.compact &&
       prevProps.required === nextProps.required &&
+      prevProps.unidadeId === nextProps.unidadeId &&
       prevProps.locationBias?.latitude === nextProps.locationBias?.latitude &&
       prevProps.locationBias?.longitude === nextProps.locationBias?.longitude
     );

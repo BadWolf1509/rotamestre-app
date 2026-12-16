@@ -10,6 +10,7 @@ jest.mock('@/lib/geocoding', () => ({
   geocodingService: {
     autocomplete: jest.fn(),
     getCoordinates: jest.fn(),
+    resolverSugestao: jest.fn(),
   },
 }));
 
@@ -841,9 +842,10 @@ describe('AddressAutocomplete', () => {
       (geocodingService.autocomplete as jest.Mock).mockResolvedValue([
         sugestaoGoogle,
       ]);
-      (geocodingService.getCoordinates as jest.Mock).mockResolvedValue({
-        latitude: -7.1,
-        longitude: -34.8,
+      (geocodingService.resolverSugestao as jest.Mock).mockResolvedValue({
+        coordenadas: { latitude: -7.1, longitude: -34.8 },
+        precisao: 'aproximada',
+        descricao: 'Rua Google, Cidade',
       });
 
       // Como na tela real: a escolha grava o endereço no campo.
@@ -877,9 +879,9 @@ describe('AddressAutocomplete', () => {
       });
 
       await waitFor(() => {
-        expect(geocodingService.getCoordinates).toHaveBeenCalledWith(
+        expect(geocodingService.resolverSugestao).toHaveBeenCalledWith(
           expect.objectContaining({ place_id: 'ChIJabc' }),
-          token,
+          expect.objectContaining({ sessionToken: token }),
         );
       });
 
