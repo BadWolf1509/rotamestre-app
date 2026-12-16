@@ -367,12 +367,17 @@ const AddressAutocompleteComponent = function AddressAutocomplete({
         // Se precisa buscar coordenadas (Google ou ViaCEP)
         if (suggestion.needsCoordinates) {
           try {
+            // O enxerto do número (que troca a sugestão por outra com a porta)
+            // só vale nas telas de parada, que passam `unidadeId` e usam a
+            // precisão; sede e onboarding seguem com o cache do place_id.
             const resolvida = await geocodingService.resolverSugestao(
               suggestion,
               {
                 sessionToken: sessaoPlaces,
-                numeroDigitado: numberFromInput ?? undefined,
-                descricaoComNumero: finalAddress,
+                numeroDigitado: unidadeId
+                  ? (numberFromInput ?? undefined)
+                  : undefined,
+                descricaoComNumero: unidadeId ? finalAddress : undefined,
                 locationBias,
               },
             );

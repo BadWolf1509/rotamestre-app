@@ -229,6 +229,23 @@ describe('AddressAutocomplete: precisão e memória da loja', () => {
     );
   });
 
+  it('sem unidadeId (sede, onboarding): não enxerta o número digitado na resolução', async () => {
+    (geocodingService.resolverSugestao as jest.Mock).mockResolvedValue({
+      coordenadas: PONTO,
+      precisao: 'aproximada',
+      descricao: 'Rua Google, Cidade',
+    });
+    const onSelectAddress = jest.fn();
+
+    await escolherSugestao(sugestaoGoogle, { onSelectAddress });
+
+    expect(geocodingService.resolverSugestao).toHaveBeenCalledTimes(1);
+    const [, opcoes] = (geocodingService.resolverSugestao as jest.Mock).mock
+      .calls[0];
+    expect(opcoes.numeroDigitado).toBeUndefined();
+    expect(opcoes.descricaoComNumero).toBeUndefined();
+  });
+
   it('sugestão do Photon com coordenada: devolve "aproximada"', async () => {
     const onSelectAddress = jest.fn();
 
