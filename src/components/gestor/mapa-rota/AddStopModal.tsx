@@ -50,6 +50,8 @@ export interface AddStopModalProps {
   usuarioId?: string;
   /** ID do motorista atribuído à rota (para notificação) */
   motoristaId?: string | null;
+  /** Loja da rota: memória de locais confirmados. Vazio = sem memória. */
+  unidadeId?: string;
 }
 
 export function AddStopModal({
@@ -62,6 +64,7 @@ export function AddStopModal({
   onCancel,
   usuarioId,
   motoristaId,
+  unidadeId,
 }: AddStopModalProps) {
   const { theme } = useUnistyles();
   const { isDesktop } = useResponsive();
@@ -79,6 +82,9 @@ export function AddStopModal({
     paradasReaisParaSelecao,
     canAddMoreStops,
     hasValidCoordinates,
+    precisao,
+    coordenadas,
+    local,
     isSaving,
     error,
     warning,
@@ -92,6 +98,7 @@ export function AddStopModal({
     onSave,
     usuarioId,
     motoristaId,
+    unidadeId,
   });
 
   // Refs for scrolling
@@ -160,6 +167,10 @@ export function AddStopModal({
           rotuloEndereco="Endereço *"
           comSeloValidado
           enderecoValidado={hasValidCoordinates}
+          unidadeId={unidadeId}
+          precisao={precisao}
+          coordenadas={coordenadas}
+          local={local}
           rotuloObservacoes="Observações (opcional)"
         />
 

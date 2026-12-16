@@ -369,6 +369,116 @@ describe('useAddStopForm: validação Zod e erro cruzado (G14)', () => {
     expect(result.current.hasValidCoordinates).toBe(true);
   });
 
+  it('digitado sem sugestão e achado pelo Photon: não salva; grava o ponto aproximado e pede a confirmação', async () => {
+    geocode.mockResolvedValue({
+      coordenadas: { latitude: -7.31, longitude: -34.71 },
+    });
+    const { result, onSave } = montar();
+
+    act(() => result.current.handleAddressChange('Rua Digitada, 77'));
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      'inserir_parada',
+      expect.anything(),
+    );
+    expect(onSave).not.toHaveBeenCalled();
+    expect(result.current.errors.endereco?.message).toBe(
+      'Confirme o local no mapa.',
+    );
+    expect(result.current.precisao).toBe('aproximada');
+    expect(result.current.coordenadas).toEqual({
+      latitude: -7.31,
+      longitude: -34.71,
+    });
+  });
+
+  it('confirmar o ponto no mapa libera o salvar com o ponto confirmado', async () => {
+    geocode.mockResolvedValue({
+      coordenadas: { latitude: -7.31, longitude: -34.71 },
+    });
+    const { result, onSave } = montar();
+
+    act(() => result.current.handleAddressChange('Rua Digitada, 77'));
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    await act(async () => {
+      await result.current.local.confirmar('Rua Digitada, 77', {
+        latitude: -7.32,
+        longitude: -34.72,
+      });
+    });
+    expect(result.current.errors.endereco).toBeUndefined();
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(mockRpc).toHaveBeenCalledWith(
+      'inserir_parada',
+      expect.objectContaining({ p_latitude: -7.32, p_longitude: -34.72 }),
+    );
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('sugestão aproximada bloqueia; a exata salva', async () => {
+    const { result, onSave } = montar();
+
+    act(() => {
+      result.current.handleAddressSelect(
+        'Rua Real, 10',
+        'x',
+        { latitude: -7.3, longitude: -34.7 },
+        undefined,
+        'aproximada',
+      );
+    });
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    expect(result.current.errors.endereco?.message).toBe(
+      'Confirme o local no mapa.',
+    );
+    expect(mockRpc).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.handleAddressSelect(
+        'Rua Real, 10',
+        'x',
+        { latitude: -7.3, longitude: -34.7 },
+        undefined,
+        'exata',
+      );
+    });
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    expect(mockRpc).toHaveBeenCalledWith('inserir_parada', expect.anything());
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('digitar zera a precisão junto com as coordenadas', () => {
+    const { result } = montar();
+
+    act(() => {
+      result.current.handleAddressSelect(
+        'Rua Real, 10',
+        'x',
+        { latitude: -7.3, longitude: -34.7 },
+        undefined,
+        'confirmada',
+      );
+    });
+    expect(result.current.precisao).toBe('confirmada');
+
+    act(() => result.current.handleAddressChange('Rua Real, 10 A'));
+    expect(result.current.precisao).toBeUndefined();
+    expect(result.current.coordenadas).toBeUndefined();
+  });
+
   it('digitar depois de escolher sugestão invalida o selo Validado', () => {
     const { result } = montar();
 

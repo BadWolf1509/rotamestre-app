@@ -13,6 +13,7 @@ import {
   FieldErrors,
   UseFormWatch,
   UseFormHandleSubmit,
+  useWatch,
 } from 'react-hook-form';
 import {
   View,
@@ -23,7 +24,10 @@ import {
 } from 'react-native';
 
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
+import { LocalDaParada } from '@/components/locais/LocalDaParada';
+import { useLocalDaParada } from '@/hooks/locais/useLocalDaParada';
 import { useResponsive } from '@/hooks/useResponsive';
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import { maskPhone } from '@/lib/phone';
 import type { Coordenadas } from '@/types/endereco';
 import { useUnistyles } from '@/utils/styles';
@@ -35,7 +39,10 @@ import type { Parada, ParadaFormData, ParadaFormDataWithCoords } from './types';
 export interface FormularioParadaProps {
   control: Control<ParadaFormDataWithCoords>;
   errors: FieldErrors<ParadaFormDataWithCoords>;
-  setValue: (name: 'latitude' | 'longitude', value: number | undefined) => void;
+  setValue: (
+    name: 'latitude' | 'longitude' | 'precisao',
+    value: number | PrecisaoDoLocal | undefined,
+  ) => void;
   /** Estreito de propósito: só o erro de endereço é limpo por aqui. */
   clearErrors: (name: 'endereco') => void;
   handleSubmit: UseFormHandleSubmit<ParadaFormDataWithCoords>;
@@ -47,6 +54,11 @@ export interface FormularioParadaProps {
   setVinculoSelecionado: (id: string) => void;
   /** Coordenadas da unidade para priorizar resultados próximos */
   locationBias?: Coordenadas;
+  /**
+   * Loja ativa: memória de locais confirmados no autocomplete e destino do
+   * ponto confirmado no mapa. Vazio/nulo (ainda carregando) = sem memória.
+   */
+  unidadeId?: string | null;
   /** Whether the current address has valid coordinates */
   hasValidCoordinates?: boolean;
   isEditing?: boolean;
@@ -66,6 +78,7 @@ export const FormularioParada = memo(function FormularioParada({
   vinculoSelecionado,
   setVinculoSelecionado,
   locationBias,
+  unidadeId = null,
   hasValidCoordinates = false,
   isEditing = false,
   onCancelEdit,
@@ -73,6 +86,22 @@ export const FormularioParada = memo(function FormularioParada({
   const { theme } = useUnistyles();
   const { isDesktop, isTablet, isMobile } = useResponsive();
   const tipoAtual = watch('tipo');
+  // `useWatch` assina ESTE componente (memo): `watch` só re-renderiza quem
+  // chamou o `useForm`, e as props iguais barrariam a atualização aqui.
+  const [endereco, latitude, longitude, precisao] = useWatch({
+    control,
+    name: ['endereco', 'latitude', 'longitude', 'precisao'],
+  });
+  const coordenadas =
+    latitude != null && longitude != null ? { latitude, longitude } : undefined;
+  const local = useLocalDaParada({ unidadeId, setValue, clearErrors });
+  // "Validado" é o selo do pino exato (ou de precisão desconhecida, como a
+  // parada em edição). Aproximado e confirmado têm o próprio sinal no
+  // `LocalDaParada`: dois selos no mesmo campo diriam coisas diferentes.
+  const mostrarValidado =
+    hasValidCoordinates &&
+    precisao !== 'aproximada' &&
+    precisao !== 'confirmada';
 
   return (
     <View
@@ -257,7 +286,7 @@ export const FormularioParada = memo(function FormularioParada({
           >
             Endereço *
           </Text>
-          {hasValidCoordinates && (
+          {mostrarValidado && (
             <View
               style={[
                 styles.validatedBadge,
@@ -290,13 +319,16 @@ export const FormularioParada = memo(function FormularioParada({
                 if (text !== value) {
                   setValue('latitude', undefined);
                   setValue('longitude', undefined);
+                  setValue('precisao', undefined);
                 }
                 onChange(text);
               }}
               onSelectAddress={(
                 address,
                 _placeId,
-                coordinates?: Coordenadas,
+                coordinates,
+                _dadosDoEndereco,
+                precisaoRecebida,
               ) => {
                 // O erro do schema mora em `endereco` (superRefine com
                 // path: ['endereco'] em src/hooks/useNovaEntrega.ts), mas quem
@@ -310,6 +342,7 @@ export const FormularioParada = memo(function FormularioParada({
                 if (coordinates) {
                   setValue('latitude', coordinates.latitude);
                   setValue('longitude', coordinates.longitude);
+                  setValue('precisao', precisaoRecebida);
                 }
                 onChange(address);
                 if (coordinates) {
@@ -319,10 +352,17 @@ export const FormularioParada = memo(function FormularioParada({
               error={errors.endereco?.message}
               multiline
               locationBias={locationBias}
+              unidadeId={unidadeId ?? undefined}
               required
               inputRef={ref}
             />
           )}
+        />
+        <LocalDaParada
+          precisao={precisao}
+          endereco={endereco ?? ''}
+          coordenadas={coordenadas}
+          local={local}
         />
       </View>
 

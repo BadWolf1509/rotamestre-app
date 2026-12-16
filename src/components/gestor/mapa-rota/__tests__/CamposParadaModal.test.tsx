@@ -38,6 +38,12 @@ function Tela(
       handleAddressChange={jest.fn()}
       handleAddressSelect={jest.fn()}
       handlePhoneChange={jest.fn()}
+      local={{
+        janelaAberta: false,
+        abrirJanela: jest.fn(),
+        fecharJanela: jest.fn(),
+        confirmar: jest.fn(),
+      }}
       {...props}
     />
   );

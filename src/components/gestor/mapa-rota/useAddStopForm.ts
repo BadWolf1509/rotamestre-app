@@ -14,6 +14,7 @@ import { useForm } from 'react-hook-form';
 
 import { mensagemDaRecusaDaParada } from '@/lib/gestor/mensagemRecusaParada';
 import { marcarOtimizacaoAlterada } from '@/lib/gestor/otimizacaoRota';
+import { MENSAGEM_CONFIRMAR_LOCAL } from '@/lib/locais/localDaParada';
 import { logger } from '@/lib/logger';
 import { photonService } from '@/lib/photon';
 import { logParadaAction } from '@/lib/queries/logs';
@@ -46,6 +47,8 @@ export interface UseAddStopFormParams {
   onSave: (result: { routeRecalculationFailed: boolean }) => void;
   usuarioId?: string;
   motoristaId?: string | null;
+  /** Loja da rota: memória de locais confirmados. Vazio = sem memória. */
+  unidadeId?: string;
 }
 
 type ParadaDeRota = {
@@ -106,6 +109,7 @@ const VALORES_INICIAIS: ParadaModalFormData = {
   observacoes: '',
   latitude: undefined,
   longitude: undefined,
+  precisao: undefined,
 };
 
 const MENSAGEM_SEM_COORDENADAS =
@@ -124,6 +128,7 @@ export function useAddStopForm({
   onSave,
   usuarioId,
   motoristaId,
+  unidadeId = '',
 }: UseAddStopFormParams) {
   const form = useForm<ParadaModalFormData>({
     resolver: zodResolver(paradaModalSchema),
@@ -189,23 +194,33 @@ export function useAddStopForm({
   // Coordinates validation
   const latitude = watch('latitude');
   const longitude = watch('longitude');
+  const precisao = watch('precisao');
   const hasValidCoordinates =
     coordenadaValida(latitude) && coordenadaValida(longitude);
+  const coordenadas = useMemo(
+    () =>
+      coordenadaValida(latitude) && coordenadaValida(longitude)
+        ? { latitude, longitude }
+        : undefined,
+    [latitude, longitude],
+  );
 
   // Seleção do autocomplete e máscara do telefone: iguais às do editar.
-  const { handleAddressSelect, handlePhoneChange } = useCamposEnderecoParada(
-    { setValue, clearErrors, isSubmitted },
-    () => setError(null),
-  );
+  const { handleAddressSelect, handlePhoneChange, local } =
+    useCamposEnderecoParada(
+      { setValue, clearErrors, isSubmitted, unidadeId },
+      () => setError(null),
+    );
 
   // Handle address text change
   const handleAddressChange = useCallback(
     (text: string) => {
       setValue('endereco', text, { shouldValidate: isSubmitted });
       setError(null);
-      // Clear coordinates when manually typing
+      // Outro texto: o ponto e a precisão eram do endereço anterior.
       setValue('latitude', undefined);
       setValue('longitude', undefined);
+      setValue('precisao', undefined);
     },
     [setValue, isSubmitted],
   );
@@ -228,26 +243,32 @@ export function useAddStopForm({
         setIsSaving(true);
         setError(null);
 
-        // Get coordinates if not already set (fallback para digitação manual)
-        let finalLatitude = valores.latitude;
-        let finalLongitude = valores.longitude;
+        const finalLatitude = valores.latitude;
+        const finalLongitude = valores.longitude;
 
         if (
           !coordenadaValida(finalLatitude) ||
           !coordenadaValida(finalLongitude)
         ) {
-          // Usa Photon (gratuito!) em vez de Google Geocoding API
+          // Digitado sem sugestão: o Photon acha no máximo a rua, não a
+          // porta. O ponto vai para o formulário como aproximado e o salvar
+          // para aqui até o gestor confirmar no mapa.
           const geocoded = await photonService.geocodeAddress(endereco);
           if (geocoded?.coordenadas) {
-            finalLatitude = geocoded.coordenadas.latitude;
-            finalLongitude = geocoded.coordenadas.longitude;
+            setValue('latitude', geocoded.coordenadas.latitude);
+            setValue('longitude', geocoded.coordenadas.longitude);
+            setValue('precisao', 'aproximada');
+            setFieldError('endereco', {
+              type: 'custom',
+              message: MENSAGEM_CONFIRMAR_LOCAL,
+            });
           } else {
             setFieldError('endereco', {
               type: 'custom',
               message: MENSAGEM_SEM_COORDENADAS,
             });
-            return;
           }
+          return;
         }
 
         // Use atomic RPC to insert parada (handles order adjustments in single transaction)
@@ -362,6 +383,7 @@ export function useAddStopForm({
     [
       rotaId,
       canAddMoreStops,
+      setValue,
       setFieldError,
       posicaoInsercao,
       allParadas,
@@ -397,6 +419,11 @@ export function useAddStopForm({
     paradasReaisParaSelecao,
     canAddMoreStops,
     hasValidCoordinates,
+    precisao,
+    coordenadas,
+
+    // Janela "Confirmar local"
+    local,
 
     // UI state
     isSaving,

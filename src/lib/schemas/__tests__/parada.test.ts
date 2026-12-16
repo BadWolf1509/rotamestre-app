@@ -163,6 +163,31 @@ describe('paradaModalSchema (modais de adicionar e editar parada da rota)', () =
     ).toBe(true);
   });
 
+  it('pino aproximado: erro em endereco pedindo a confirmação no mapa', () => {
+    expect(
+      mensagens({
+        ...valida,
+        latitude: -7.1,
+        longitude: -34.8,
+        precisao: 'aproximada',
+      }).endereco,
+    ).toBe('Confirme o local no mapa.');
+  });
+
+  it.each(['exata', 'confirmada', undefined])(
+    'precisão %s não exige confirmação',
+    (precisao) => {
+      expect(
+        paradaModalSchema.safeParse({
+          ...valida,
+          latitude: -7.1,
+          longitude: -34.8,
+          precisao,
+        }).success,
+      ).toBe(true);
+    },
+  );
+
   it('telefone com +55 continua recusado (regra 10/11 inalterada)', () => {
     expect(
       paradaModalSchema.safeParse({ ...valida, telefone: '+55 83 98765-4321' })

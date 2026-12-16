@@ -2,6 +2,7 @@
  * Tipos compartilhados para os componentes de Nova Entrega
  */
 
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import { GoogleDirectionsLeg } from '@/types/google-directions';
 
 export type MotoristaResumo = {
@@ -29,6 +30,8 @@ export interface ParadaFormData {
 export interface ParadaFormDataWithCoords extends ParadaFormData {
   latitude?: number;
   longitude?: number;
+  /** Ausente = parada sem precisão conhecida (ex.: em edição): não exige nada. */
+  precisao?: PrecisaoDoLocal;
 }
 
 export interface Parada extends ParadaFormData {
