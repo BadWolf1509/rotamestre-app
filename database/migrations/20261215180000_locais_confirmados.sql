@@ -39,6 +39,9 @@ CREATE TRIGGER tr_locais_confirmados_updated_at
 --    Identidade imutável e autor sempre o usuário da sessão. Sem isso, um gestor
 --    ativo de duas lojas moveria a linha de A para B por UPDATE de unidade_id
 --    (USING passa em A, WITH CHECK passa em B): um DELETE disfarçado em A.
+--    O autor só muda no INSERT ou quando o ponto (endereco/latitude/longitude)
+--    muda: o SET NULL do ON DELETE de usuarios é um UPDATE, e regravar ali o
+--    auth.uid() do próprio usuário excluído faria a FK recusar a exclusão.
 --    Não precisa ser DEFINER: só lê NEW/OLD e auth.uid().
 CREATE OR REPLACE FUNCTION public.locais_confirmados_identidade()
 RETURNS TRIGGER
@@ -53,7 +56,12 @@ BEGIN
     RAISE EXCEPTION 'LOCAL_CONFIRMADO_IMUTAVEL' USING ERRCODE = 'P0001';
   END IF;
 
-  IF auth.uid() IS NOT NULL THEN
+  IF auth.uid() IS NOT NULL AND (
+    TG_OP = 'INSERT'
+    OR NEW.endereco IS DISTINCT FROM OLD.endereco
+    OR NEW.latitude IS DISTINCT FROM OLD.latitude
+    OR NEW.longitude IS DISTINCT FROM OLD.longitude
+  ) THEN
     NEW.confirmado_por := auth.uid();
   END IF;
 

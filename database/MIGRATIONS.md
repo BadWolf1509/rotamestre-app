@@ -4273,7 +4273,10 @@ DELETE**. Privilégios por coluna a `authenticated`: `SELECT` na tabela;
 nada a `anon`, nada a `service_role`. Gatilho `BEFORE UPDATE` recusa mudar
 `unidade_id` ou `chave` (P0001 `LOCAL_CONFIRMADO_IMUTAVEL`), o que impede o
 gestor de duas lojas de mover a linha de A para B (um DELETE disfarçado), e
-`BEFORE INSERT OR UPDATE` grava `confirmado_por := auth.uid()` (fora dos grants).
+`BEFORE INSERT OR UPDATE` grava `confirmado_por := auth.uid()` (fora dos grants)
+só no INSERT ou quando `endereco`, `latitude` ou `longitude` mudam — o `SET NULL`
+do `ON DELETE` de `usuarios` também é UPDATE, e regravar ali o autor faria a FK
+recusar a exclusão do usuário.
 
 ---
 
