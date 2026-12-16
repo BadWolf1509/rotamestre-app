@@ -4253,6 +4253,24 @@ do mesmo motorista. É o esperado.
 
 ---
 
+### ⏳ Migration 96: locais confirmados por loja (`locais_confirmados`)
+
+**Arquivo:** `20261215180000_locais_confirmados.sql` · **⏳ ainda não aplicada** (revisão de RLS e sonda transacional pendentes).
+
+**Por quê.** O app passa a lembrar, por loja, o ponto de porta que o gestor
+confirmou para cada endereço (spec `docs/superpowers/specs/` da confirmação do
+local da parada).
+
+**O que faz.** Cria `public.locais_confirmados` (`unidade_id`, `chave` normalizada
+do endereço, `endereco`, `latitude`, `longitude`, `confirmado_por` com default
+`auth.uid()`, `created_at`, `updated_at`), `UNIQUE (unidade_id, chave)`, índice na
+FK `confirmado_por` e gatilho de `updated_at` com `update_updated_at_column()`.
+RLS ligado com `locais_confirmados_select`, `_insert` e `_update` (USING e WITH
+CHECK) por `current_user_is_gestor_of_unidade(unidade_id)`; **sem policy de
+DELETE**, GRANT `select, insert, update` só a `authenticated`, nada a `anon`.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de
