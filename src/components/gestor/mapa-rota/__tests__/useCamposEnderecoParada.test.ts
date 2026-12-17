@@ -8,7 +8,7 @@ function montar(isSubmitted = false) {
   const limparErroGeral = jest.fn();
   const hook = renderHook(() =>
     useCamposEnderecoParada(
-      { setValue, clearErrors, isSubmitted },
+      { setValue, clearErrors, isSubmitted, unidadeId: '' },
       limparErroGeral,
     ),
   );
@@ -29,6 +29,35 @@ describe('useCamposEnderecoParada (R-GES-5)', () => {
     expect(setValue).toHaveBeenCalledWith('longitude', -34.8);
     expect(limparErroGeral).toHaveBeenCalled();
     expect(clearErrors).toHaveBeenCalledWith('endereco');
+  });
+
+  it('escolher a sugestão grava a precisão recebida', () => {
+    const { result, setValue } = montar();
+
+    result.current.handleAddressSelect(
+      'Rua A, 1',
+      'place',
+      { latitude: -7.1, longitude: -34.8 },
+      undefined,
+      'aproximada',
+    );
+
+    expect(setValue).toHaveBeenCalledWith('precisao', 'aproximada');
+  });
+
+  it('sugestão sem coordenadas zera a precisão', () => {
+    const { result, setValue } = montar();
+
+    result.current.handleAddressSelect('Rua B', 'place');
+
+    expect(setValue).toHaveBeenCalledWith('precisao', undefined);
+  });
+
+  it('expõe o controle da janela de confirmar o local', () => {
+    const { result } = montar();
+
+    expect(result.current.local.janelaAberta).toBe(false);
+    expect(typeof result.current.local.confirmar).toBe('function');
   });
 
   it('sugestão sem coordenadas não limpa o erro do endereço', () => {

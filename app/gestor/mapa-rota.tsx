@@ -392,6 +392,7 @@ export default function MapaRota() {
         }}
         usuarioId={userData?.id}
         motoristaId={rota?.motorista_id}
+        unidadeId={rota.unidade_id || ''}
       />
 
       <AddStopModal
@@ -407,6 +408,7 @@ export default function MapaRota() {
         onCancel={modals.closeAddStopModal}
         usuarioId={userData?.id}
         motoristaId={rota?.motorista_id}
+        unidadeId={rota.unidade_id || ''}
       />
 
       <DesktopModal

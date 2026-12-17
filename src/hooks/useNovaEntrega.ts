@@ -22,6 +22,7 @@ import type {
 import { useToast } from '@/hooks/useToast';
 import { useUnidadeAtiva } from '@/hooks/useUnidadeAtiva';
 import { useUser } from '@/hooks/useUser';
+import { MENSAGEM_CONFIRMAR_LOCAL } from '@/lib/locais/localDaParada';
 
 import {
   useDistanceCalculation,
@@ -57,6 +58,7 @@ export const paradaSchema = z
       .optional(),
     latitude: z.number().optional(),
     longitude: z.number().optional(),
+    precisao: z.enum(['exata', 'aproximada', 'confirmada']).optional(),
   })
   .superRefine((value, context) => {
     if (value.latitude == null || value.longitude == null) {
@@ -64,6 +66,15 @@ export const paradaSchema = z
         code: 'custom',
         path: ['endereco'],
         message: 'Selecione um endereço nas sugestões para validá-lo.',
+      });
+    } else if (value.precisao === 'aproximada') {
+      // Pino aproximado (centro da rua) só sai do formulário confirmado no
+      // mapa. A causa é a precisão, a mensagem mora em `endereco`: quem
+      // confirma limpa o erro (`useLocalDaParada`).
+      context.addIssue({
+        code: 'custom',
+        path: ['endereco'],
+        message: MENSAGEM_CONFIRMAR_LOCAL,
       });
     }
   });
@@ -160,6 +171,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
       observacoes: '',
       latitude: undefined,
       longitude: undefined,
+      precisao: undefined,
     },
     shouldFocusError: true,
   });

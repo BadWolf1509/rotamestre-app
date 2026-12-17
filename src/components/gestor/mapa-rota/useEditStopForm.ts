@@ -11,7 +11,7 @@
  */
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { getErrorMessage } from '@/lib/errorMapping';
@@ -21,6 +21,7 @@ import {
   avisoPerdaDeVinculoAoEditarTipo,
   entregasQueDependemDe,
 } from '@/lib/gestor/vinculoParada';
+import { MENSAGEM_CONFIRMAR_LOCAL } from '@/lib/locais/localDaParada';
 import { logger } from '@/lib/logger';
 import { photonService } from '@/lib/photon';
 import { logParadaAction } from '@/lib/queries/logs';
@@ -58,6 +59,8 @@ export interface UseEditStopFormParams {
   onDesatualizada?: () => void;
   usuarioId?: string;
   motoristaId?: string | null;
+  /** Loja da rota: memória de locais confirmados. Vazio = sem memória. */
+  unidadeId?: string;
 }
 
 const MENSAGEM_SEM_COORDENADAS =
@@ -71,8 +74,13 @@ const VALORES_VAZIOS: ParadaModalFormData = {
   observacoes: '',
   latitude: undefined,
   longitude: undefined,
+  precisao: undefined,
 };
 
+/**
+ * A parada guardada não traz precisão: sem ela, nada é exigido (o ponto já
+ * está em uso), e o `Ajustar no mapa` segue disponível pela coordenada.
+ */
 function valoresDaParada(parada: Parada | null): ParadaModalFormData {
   if (!parada) return VALORES_VAZIOS;
   return {
@@ -83,6 +91,7 @@ function valoresDaParada(parada: Parada | null): ParadaModalFormData {
     observacoes: parada.observacoes || '',
     latitude: parada.latitude ?? undefined,
     longitude: parada.longitude ?? undefined,
+    precisao: undefined,
   };
 }
 
@@ -120,6 +129,7 @@ export function useEditStopForm({
   onDesatualizada,
   usuarioId,
   motoristaId,
+  unidadeId = '',
 }: UseEditStopFormParams) {
   const form = useForm<ParadaModalFormData>({
     resolver: zodResolver(paradaModalSchema),
@@ -157,6 +167,7 @@ export function useEditStopForm({
   const endereco = watch('endereco');
   const latitude = watch('latitude');
   const longitude = watch('longitude');
+  const precisao = watch('precisao');
   const destinatario = watch('destinatario');
   const telefone = watch('telefone');
   const observacoes = watch('observacoes');
@@ -170,11 +181,20 @@ export function useEditStopForm({
       (longitude ?? null) !== parada.longitude
     : false;
 
-  // Seleção do autocomplete e máscara do telefone: iguais às do adicionar.
-  const { handleAddressSelect, handlePhoneChange } = useCamposEnderecoParada(
-    { setValue, clearErrors, isSubmitted },
-    () => setError(null),
+  const coordenadas = useMemo(
+    () =>
+      coordenadaValida(latitude) && coordenadaValida(longitude)
+        ? { latitude, longitude }
+        : undefined,
+    [latitude, longitude],
   );
+
+  // Seleção do autocomplete e máscara do telefone: iguais às do adicionar.
+  const { handleAddressSelect, handlePhoneChange, local } =
+    useCamposEnderecoParada(
+      { setValue, clearErrors, isSubmitted, unidadeId },
+      () => setError(null),
+    );
 
   // Handle address text change (manual typing). Outro texto invalida as
   // coordenadas (senão o endereço novo seria gravado com o ponto do antigo); o
@@ -183,6 +203,8 @@ export function useEditStopForm({
     (text: string) => {
       setValue('endereco', text, { shouldValidate: isSubmitted });
       setError(null);
+      // A precisão era da sugestão ou do ponto confirmado; o original não tem.
+      setValue('precisao', undefined);
       if (parada && text === parada.endereco) {
         setValue('latitude', parada.latitude ?? undefined);
         setValue('longitude', parada.longitude ?? undefined);
@@ -229,26 +251,33 @@ export function useEditStopForm({
         // Endereço trocado sem coordenadas (digitado, sem escolher sugestão):
         // geocodifica. Endereço igual ao original mantém o ponto que a parada
         // já tem, mesmo que seja nulo.
-        let finalLatitude = valores.latitude;
-        let finalLongitude = valores.longitude;
+        const finalLatitude = valores.latitude;
+        const finalLongitude = valores.longitude;
 
         if (
           enderecoNovo !== parada.endereco &&
           (!coordenadaValida(finalLatitude) ||
             !coordenadaValida(finalLongitude))
         ) {
-          // Usa Photon (gratuito!) em vez de Google Geocoding API
+          // O Photon acha no máximo a rua, não a porta: o ponto vai para o
+          // formulário como aproximado e o salvar para aqui até o gestor
+          // confirmar no mapa.
           const geocoded = await photonService.geocodeAddress(enderecoNovo);
           if (geocoded?.coordenadas) {
-            finalLatitude = geocoded.coordenadas.latitude;
-            finalLongitude = geocoded.coordenadas.longitude;
+            setValue('latitude', geocoded.coordenadas.latitude);
+            setValue('longitude', geocoded.coordenadas.longitude);
+            setValue('precisao', 'aproximada');
+            setFieldError('endereco', {
+              type: 'custom',
+              message: MENSAGEM_CONFIRMAR_LOCAL,
+            });
           } else {
             setFieldError('endereco', {
               type: 'custom',
               message: MENSAGEM_SEM_COORDENADAS,
             });
-            return;
           }
+          return;
         }
 
         // Check if coordinates actually changed (more accurate than text comparison)
@@ -414,6 +443,7 @@ export function useEditStopForm({
     [
       parada,
       rotaId,
+      setValue,
       setFieldError,
       enderecoUnidade,
       allParadas,
@@ -456,6 +486,11 @@ export function useEditStopForm({
     // Derived state
     coordinatesChanged,
     hasDetails,
+    precisao,
+    coordenadas,
+
+    // Janela "Confirmar local"
+    local,
 
     // UI state
     isSaving,

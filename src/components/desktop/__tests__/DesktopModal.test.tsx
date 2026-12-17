@@ -132,33 +132,85 @@ describe('DesktopModal', () => {
       expect(getByText('Content')).toBeTruthy();
     });
 
-    it('deve executar stopPropagation ao pressionar dentro do modal', async () => {
+    it('toque no fundo fecha a janela', () => {
       const onClose = jest.fn();
-
-      // Renderizar o modal
-      render(
-        <DesktopModal
-          visible={true}
-          onClose={onClose}
-          closeOnOverlayPress={true}
-        >
-          <Text>Content Inside Modal</Text>
+      const { getByTestId } = render(
+        <DesktopModal visible={true} onClose={onClose}>
+          <Text>Content</Text>
         </DesktopModal>,
       );
 
-      // Importar Pressable do React Native
-      const { _Pressable } = require('react-native');
+      fireEvent.press(getByTestId('desktop-modal-fundo'));
 
-      // Criar uma instância de Pressable mockada para testar o callback
-      const mockEvent = { stopPropagation: jest.fn() };
-      const callback = (e: any) => e.stopPropagation();
-
-      // Executar o callback diretamente (simula o que acontece na linha 75)
-      callback(mockEvent);
-
-      // Verificar que stopPropagation foi chamado
-      expect(mockEvent.stopPropagation).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
+
+    it('toque no fundo não fecha com closeOnOverlayPress=false', () => {
+      const onClose = jest.fn();
+      const { getByTestId } = render(
+        <DesktopModal
+          visible={true}
+          onClose={onClose}
+          closeOnOverlayPress={false}
+        >
+          <Text>Content</Text>
+        </DesktopModal>,
+      );
+
+      fireEvent.press(getByTestId('desktop-modal-fundo'));
+
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])(
+      'toque no conteúdo não fecha a janela (isDesktop=%s)',
+      (isDesktop) => {
+        mockUseResponsive.mockReturnValue({ isDesktop });
+        const onClose = jest.fn();
+        const { getByText } = render(
+          <DesktopModal visible={true} onClose={onClose}>
+            <Text>Content</Text>
+          </DesktopModal>,
+        );
+
+        fireEvent.press(getByText('Content'));
+
+        expect(onClose).not.toHaveBeenCalled();
+      },
+    );
+
+    // No Android, a view que ganha o toque como responder JS intercepta os
+    // movimentos dos filhos nativos (JSResponderHandler): um Pressable acima
+    // do conteúdo deixava o mapa da janela "Confirmar local" receber o toque
+    // e o toque duplo, mas nunca o arrasto.
+    it.each([true, false])(
+      'nenhum ancestral do conteúdo disputa o toque (isDesktop=%s)',
+      (isDesktop) => {
+        mockUseResponsive.mockReturnValue({ isDesktop });
+        const { getByTestId } = render(
+          <DesktopModal visible={true} onClose={jest.fn()} title="Modal">
+            <View testID="conteudo-com-gesto-nativo" />
+          </DesktopModal>,
+        );
+
+        const disputam: string[] = [];
+        let no = getByTestId('conteudo-com-gesto-nativo').parent;
+        while (no) {
+          const props = no.props as Record<string, unknown>;
+          if (
+            typeof no.type === 'string' &&
+            (props.onStartShouldSetResponder ||
+              props.onMoveShouldSetResponder ||
+              props.onResponderGrant)
+          ) {
+            disputam.push(String(props.testID ?? no.type));
+          }
+          no = no.parent;
+        }
+
+        expect(disputam).toEqual([]);
+      },
+    );
   });
 
   describe('Responsividade Desktop vs Mobile', () => {

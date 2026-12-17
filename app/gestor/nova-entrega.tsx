@@ -31,6 +31,7 @@ import { mensagemParadaDuplicada } from '@/hooks/useNovaEntrega.helpers';
 import { useResponsive } from '@/hooks/useResponsive';
 import { useUnidadeAtiva } from '@/hooks/useUnidadeAtiva';
 import { buscarRotasEmOutraLoja } from '@/lib/gestor/rotasEmOutraLoja';
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import { logger } from '@/lib/logger';
 import { confirmarMotoristaComRotaEmOutraLoja } from '@/lib/motorista/confirmarMotoristaComRotaEmOutraLoja';
 import { confirmarMotoristaNuncaEntrou } from '@/lib/motorista/confirmarMotoristaNuncaEntrou';
@@ -113,7 +114,16 @@ export default function NovaEntrega() {
   );
 
   const setFormCoordinate = useCallback(
-    (name: 'latitude' | 'longitude', value: number | undefined) => {
+    (
+      name: 'latitude' | 'longitude' | 'precisao',
+      value: number | PrecisaoDoLocal | undefined,
+    ) => {
+      if (name === 'precisao') {
+        form.setValue(name, typeof value === 'string' ? value : undefined);
+        return;
+      }
+      // Coordenada é sempre número: o texto só serve à precisão (acima).
+      if (typeof value === 'string') return;
       form.setValue(name, value, { shouldValidate: true });
       const latitude = name === 'latitude' ? value : form.getValues('latitude');
       const longitude =
@@ -319,6 +329,7 @@ export default function NovaEntrega() {
     vinculoSelecionado,
     setVinculoSelecionado,
     locationBias: enderecoUnidade ?? undefined,
+    unidadeId: unidadeAtiva,
     hasValidCoordinates,
     isEditing: editingParada != null,
     onCancelEdit: handleCancelEdit,

@@ -29,6 +29,7 @@ import {
   googlePlacesService,
   GooglePlaceSuggestion,
 } from '@/lib/googlePlaces';
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import { logger } from '@/lib/logger';
 import { photonService, PhotonPlaceSuggestion } from '@/lib/photon';
 import { gerarUuid } from '@/lib/uuid';
@@ -135,6 +136,29 @@ export async function completarEnderecoDaSugestao(
     cidade: resultado.cidade || porCep.cidade || '',
     estado: resultado.estado || porCep.uf || '',
   };
+}
+
+/** Resultado de `resolverSugestao`: o ponto e o quanto ele vale. */
+export interface SugestaoResolvida {
+  coordenadas: Coordenadas;
+  /** `exata`: o Google conhece o número; `aproximada`: ponto da via ou do CEP. */
+  precisao: Extract<PrecisaoDoLocal, 'exata' | 'aproximada'>;
+  descricao: string;
+}
+
+export interface OpcoesResolverSugestao {
+  sessionToken?: string;
+  /** Número que a pessoa digitou, quando a sugestão escolhida não o traz. */
+  numeroDigitado?: string;
+  /** Consulta com o número enxertado (ex.: "Rua X, 430, Cidade"). */
+  descricaoComNumero?: string;
+  locationBias?: Coordenadas;
+}
+
+/** O número aparece isolado no texto (430 não casa com 1430)? */
+function contemNumeroIsolado(texto: string, numero: string): boolean {
+  const escapado = numero.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|\\D)${escapado}(?!\\d)`).test(texto);
 }
 
 // ============================================================================
@@ -320,11 +344,107 @@ export const geocodingService = {
   },
 
   /**
-   * Obtém coordenadas para uma sugestão
+   * Coordenada e precisão da sugestão escolhida.
    *
-   * Necessário quando:
-   * - Sugestão veio do Google (não retorna coords no autocomplete)
-   * - Sugestão veio do ViaCEP (não fornece coords)
+   * - Google com número no detalhe → `exata`.
+   * - Google sem número, ViaCEP, Photon (e o fallback dele) → `aproximada`.
+   * - Com `numeroDigitado` e a sugestão sem número: uma nova busca no Google
+   *   com o número enxertado; se a 1ª sugestão dela o contém, o detalhe é o
+   *   dela (e pode ser `exata`). Sempre um único `getPlaceDetails`.
+   *
+   * @returns null quando nenhuma fonte devolve coordenada
+   */
+  async resolverSugestao(
+    suggestion: UnifiedPlaceSuggestion,
+    opcoes: OpcoesResolverSugestao = {},
+  ): Promise<SugestaoResolvida | null> {
+    const { sessionToken, numeroDigitado, descricaoComNumero, locationBias } =
+      opcoes;
+
+    // Já traz coordenada (Photon): vale como aproximada, sem custo.
+    if (suggestion.coordinates) {
+      return {
+        coordenadas: suggestion.coordinates,
+        precisao: 'aproximada',
+        descricao: suggestion.description,
+      };
+    }
+
+    if (suggestion.source === 'google') {
+      let alvo = suggestion;
+
+      const semNumero = !/\d/.test(suggestion.description);
+      if (
+        numeroDigitado &&
+        descricaoComNumero &&
+        semNumero &&
+        googleEsgotadoAte() === null
+      ) {
+        stats.googleCalls++;
+        const { sugestoes, falhou } = await googlePlacesService.buscarSugestoes(
+          descricaoComNumero,
+          sessionToken,
+          locationBias,
+        );
+        const primeira = falhou ? undefined : sugestoes[0];
+        if (
+          primeira &&
+          contemNumeroIsolado(primeira.description, numeroDigitado)
+        ) {
+          alvo = fromGoogle(primeira);
+        }
+      }
+
+      const details = await googlePlacesService.getPlaceDetails(
+        alvo.place_id,
+        sessionToken,
+      );
+      if (details?.coordenadas) {
+        return {
+          coordenadas: details.coordenadas,
+          precisao: details.numero ? 'exata' : 'aproximada',
+          descricao: alvo.description,
+        };
+      }
+      // Detalhe sem coordenada (429 do teto diário, erro): Photon pela
+      // descrição da sugestão original. Com o Google esgotado o aviso do 429
+      // já saiu; não repete.
+      if (googleEsgotadoAte() === null) {
+        logger.warn(
+          '[Geocoding] Detalhe do Google sem coordenada; tentando Photon',
+          { place_id: alvo.place_id },
+        );
+      }
+      const coordsPhoton = await photonService.getCoordinates(
+        suggestion.description,
+      );
+      return coordsPhoton
+        ? {
+            coordenadas: coordsPhoton,
+            precisao: 'aproximada',
+            descricao: suggestion.description,
+          }
+        : null;
+    }
+
+    // ViaCEP: geocodifica o endereço via Photon.
+    if (suggestion.source === 'viacep') {
+      const coords = await photonService.getCoordinates(suggestion.description);
+      return coords
+        ? {
+            coordenadas: coords,
+            precisao: 'aproximada',
+            descricao: suggestion.description,
+          }
+        : null;
+    }
+
+    return null;
+  },
+
+  /**
+   * Obtém coordenadas para uma sugestão (sem a precisão: veja
+   * `resolverSugestao`).
    *
    * @param suggestion - Sugestão a geocodificar
    * @param sessionToken - Token da sessão de digitação que produziu a sugestão
@@ -335,43 +455,8 @@ export const geocodingService = {
     suggestion: UnifiedPlaceSuggestion,
     sessionToken?: string,
   ): Promise<Coordenadas | null> {
-    // Se já tem coordenadas, retornar
-    if (suggestion.coordinates) {
-      return suggestion.coordinates;
-    }
-
-    // Se veio do Google, buscar via Place Details
-    if (suggestion.source === 'google') {
-      const details = await googlePlacesService.getPlaceDetails(
-        suggestion.place_id,
-        sessionToken,
-      );
-      if (details?.coordenadas) {
-        return details.coordenadas;
-      }
-      // Detalhe sem coordenada (429 do teto diário, erro): Photon pela
-      // descrição da sugestão, como a do ViaCEP. Com o Google esgotado o
-      // aviso do 429 já saiu; não repete.
-      if (googleEsgotadoAte() === null) {
-        logger.warn(
-          '[Geocoding] Detalhe do Google sem coordenada; tentando Photon',
-          {
-            place_id: suggestion.place_id,
-          },
-        );
-      }
-      return (
-        (await photonService.getCoordinates(suggestion.description)) ?? null
-      );
-    }
-
-    // Se veio do ViaCEP, geocodificar o endereço via Photon
-    if (suggestion.source === 'viacep') {
-      const coords = await photonService.getCoordinates(suggestion.description);
-      return coords;
-    }
-
-    return null;
+    const resolvida = await this.resolverSugestao(suggestion, { sessionToken });
+    return resolvida?.coordenadas ?? null;
   },
 
   /**

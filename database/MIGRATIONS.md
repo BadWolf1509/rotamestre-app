@@ -4253,6 +4253,33 @@ do mesmo motorista. É o esperado.
 
 ---
 
+### ✅ Migration 96: locais confirmados por loja (`locais_confirmados`)
+
+**Arquivo:** `20261215180000_locais_confirmados.sql` · **✅ aplicada em 17/12/2026** (pelo CLI, `db query --remote -f`; registrada em `schema_migrations` como `20261215180000`). Revisão de RLS (`rls-policy-reviewer`) aprovada depois da correção da troca de loja. **Sonda** `database/sondas/20261215180001_sonda_migration96.sql`: sem a migration, 0 OK e 11 FALHOU (tabela inexistente); com o corpo executado dentro do bloco (desfeito), 11/11 OK; depois de aplicada, 11/11 OK; produção conferida sem resíduo (0 linhas, nenhuma loja ou conta de sonda).
+
+**Por quê.** O app passa a lembrar, por loja, o ponto de porta que o gestor
+confirmou para cada endereço (spec
+`docs/superpowers/specs/2026-12-15-confirmar-local-da-parada-design.md`).
+
+**O que faz.** Cria `public.locais_confirmados` (`unidade_id`, `chave` normalizada
+do endereço, `endereco`, `latitude`, `longitude`, `confirmado_por` com default
+`auth.uid()`, `created_at`, `updated_at`), `UNIQUE (unidade_id, chave)`, índice na
+FK `confirmado_por` e gatilho de `updated_at` com `update_updated_at_column()`.
+RLS ligado com `locais_confirmados_select`, `_insert` e `_update` (USING e WITH
+CHECK) por `current_user_is_gestor_of_unidade(unidade_id)`; **sem policy de
+DELETE**. Privilégios por coluna a `authenticated`: `SELECT` na tabela;
+`INSERT` e `UPDATE` só em `(unidade_id, chave, endereco, latitude, longitude)`
+(o upsert do app regrava essas colunas, por isso `unidade_id`/`chave` entram);
+nada a `anon`. A migration não concede nada a `service_role`, mas os privilégios padrão do Supabase no schema `public` dão a ele acesso total (conferido em 17/12/2026 com `has_table_privilege`), como em todas as tabelas; essa chave só existe no servidor do painel. Gatilho `BEFORE UPDATE` recusa mudar
+`unidade_id` ou `chave` (P0001 `LOCAL_CONFIRMADO_IMUTAVEL`), o que impede o
+gestor de duas lojas de mover a linha de A para B (um DELETE disfarçado), e
+`BEFORE INSERT OR UPDATE` grava `confirmado_por := auth.uid()` (fora dos grants)
+só no INSERT ou quando `endereco`, `latitude` ou `longitude` mudam — o `SET NULL`
+do `ON DELETE` de `usuarios` também é UPDATE, e regravar ali o autor faria a FK
+recusar a exclusão do usuário.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de

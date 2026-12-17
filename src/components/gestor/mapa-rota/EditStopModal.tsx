@@ -46,6 +46,8 @@ export interface EditStopModalProps {
   onCancel: () => void;
   usuarioId?: string;
   motoristaId?: string | null;
+  /** Loja da rota: memória de locais confirmados. Vazio = sem memória. */
+  unidadeId?: string;
 }
 
 export function EditStopModal({
@@ -59,6 +61,7 @@ export function EditStopModal({
   onCancel,
   usuarioId,
   motoristaId,
+  unidadeId,
 }: EditStopModalProps) {
   const { theme } = useUnistyles();
   const { isDesktop } = useResponsive();
@@ -75,6 +78,9 @@ export function EditStopModal({
     cancelarConfirmacaoVinculo,
     confirmacaoVinculo,
     coordinatesChanged,
+    precisao,
+    coordenadas,
+    local,
     isSaving,
     error,
   } = useEditStopForm({
@@ -87,6 +93,7 @@ export function EditStopModal({
     onDesatualizada,
     usuarioId,
     motoristaId,
+    unidadeId,
   });
 
   if (!parada) return null;
@@ -121,6 +128,10 @@ export function EditStopModal({
           handleAddressSelect={handleAddressSelect}
           handlePhoneChange={handlePhoneChange}
           rotuloEndereco="Endereço"
+          unidadeId={unidadeId}
+          precisao={precisao}
+          coordenadas={coordenadas}
+          local={local}
           notaEndereco={
             coordinatesChanged ? 'A rota será recalculada após salvar' : null
           }

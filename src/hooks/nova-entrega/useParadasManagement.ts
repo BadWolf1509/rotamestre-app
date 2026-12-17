@@ -241,7 +241,10 @@ export function useParadasManagement({
 
       setIsLoading(true);
       try {
-        const extendedData = { ...paradaData } as ParadaFormDataWithCoords;
+        // A precisão do pino é estado do formulário (exige a confirmação no
+        // mapa antes de salvar); não é dado da parada nem do rascunho.
+        const { precisao: _precisao, ...extendedData } =
+          paradaData as ParadaFormDataWithCoords;
         if (extendedData.latitude == null || extendedData.longitude == null) {
           const result = await photonService.geocodeAddress(
             paradaData.endereco,

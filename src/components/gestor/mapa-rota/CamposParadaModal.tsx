@@ -13,6 +13,9 @@ import { View, Text, TextInput, TouchableOpacity } from 'react-native';
 
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 import { DesktopFormGrid } from '@/components/desktop/DesktopFormGrid';
+import { LocalDaParada } from '@/components/locais/LocalDaParada';
+import type { useLocalDaParada } from '@/hooks/locais/useLocalDaParada';
+import type { PrecisaoDoLocal } from '@/lib/locais/localDaParada';
 import type { ParadaModalFormData } from '@/lib/schemas/parada';
 import type { Coordenadas } from '@/types/endereco';
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
@@ -28,6 +31,8 @@ export interface CamposParadaModalProps {
     address: string,
     placeId: string,
     coordinates?: Coordenadas,
+    dadosDoEndereco?: unknown,
+    precisao?: PrecisaoDoLocal,
   ) => void;
   handlePhoneChange: (text: string) => void;
   /** Texto do rótulo do endereço (o adicionar marca com `*`). */
@@ -36,6 +41,14 @@ export interface CamposParadaModalProps {
   comSeloValidado?: boolean;
   /** Coordenadas válidas: acende o selo (só com `comSeloValidado`). */
   enderecoValidado?: boolean;
+  /** Loja da rota: memória de locais confirmados no autocomplete. */
+  unidadeId?: string;
+  /** Precisão do pino atual (ausente = desconhecida, nada exigido). */
+  precisao?: PrecisaoDoLocal;
+  /** Ponto atual do formulário: sem ele não há o que confirmar. */
+  coordenadas?: Coordenadas;
+  /** Janela "Confirmar local" (de `useCamposEnderecoParada`). */
+  local: ReturnType<typeof useLocalDaParada>;
   /** Aviso abaixo do endereço (o editar: "a rota será recalculada"). */
   notaEndereco?: string | null;
   rotuloObservacoes: string;
@@ -51,10 +64,18 @@ export function CamposParadaModal({
   rotuloEndereco,
   comSeloValidado = false,
   enderecoValidado = false,
+  unidadeId,
+  precisao,
+  coordenadas,
+  local,
   notaEndereco = null,
   rotuloObservacoes,
 }: CamposParadaModalProps) {
   const { theme } = useUnistyles();
+  // "Validado" é o selo do pino exato (ou de precisão desconhecida).
+  // Aproximado e confirmado têm o próprio sinal no `LocalDaParada`.
+  const mostrarValidado =
+    enderecoValidado && precisao !== 'aproximada' && precisao !== 'confirmada';
 
   return (
     <>
@@ -141,7 +162,7 @@ export function CamposParadaModal({
             >
               {rotuloEndereco}
             </Text>
-            {enderecoValidado && (
+            {mostrarValidado && (
               <View style={styles.validatedBadge}>
                 <Ionicons
                   name="checkmark-circle"
@@ -168,15 +189,24 @@ export function CamposParadaModal({
           control={control}
           name="endereco"
           render={({ field: { ref, value } }) => (
-            <AddressAutocomplete
-              value={value}
-              onChangeText={handleAddressChange}
-              onSelectAddress={handleAddressSelect}
-              placeholder="Digite o endereço completo"
-              error={errors.endereco?.message}
-              required
-              inputRef={ref}
-            />
+            <>
+              <AddressAutocomplete
+                value={value}
+                onChangeText={handleAddressChange}
+                onSelectAddress={handleAddressSelect}
+                placeholder="Digite o endereço completo"
+                error={errors.endereco?.message}
+                unidadeId={unidadeId}
+                required
+                inputRef={ref}
+              />
+              <LocalDaParada
+                precisao={precisao}
+                endereco={value}
+                coordenadas={coordenadas}
+                local={local}
+              />
+            </>
           )}
         />
         {notaEndereco && (

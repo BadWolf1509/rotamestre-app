@@ -24,6 +24,14 @@ import type { ParadaFormDataWithCoords } from '../types';
 jest.mock('@/components/AddressAutocomplete', () => {
   const ReactActual = require('react');
   const { View, TextInput, Text } = require('react-native');
+  // Um gatilho por precisão: sem precisão (contrato antigo), aproximada,
+  // exata e confirmada (memória da loja).
+  const GATILHOS = [
+    ['mock-selecionar', undefined],
+    ['mock-selecionar-aproximada', 'aproximada'],
+    ['mock-selecionar-exata', 'exata'],
+    ['mock-selecionar-confirmada', 'confirmada'],
+  ];
   return {
     AddressAutocomplete: ({
       value,
@@ -42,28 +50,48 @@ jest.mock('@/components/AddressAutocomplete', () => {
           onChangeText,
         }),
         error ? ReactActual.createElement(Text, null, error) : null,
-        ReactActual.createElement(
-          Text,
-          {
-            testID: 'mock-selecionar',
-            onPress: () =>
-              onSelectAddress(
-                'Avenida Cabo Branco, 500 - Cabo Branco, João Pessoa - PB',
-                'place-cabo-branco',
-                { latitude: -7.1487, longitude: -34.7952 },
-              ),
-          },
-          'selecionar',
+        ...GATILHOS.map(([testID, precisao]) =>
+          ReactActual.createElement(
+            Text,
+            {
+              key: testID,
+              testID,
+              onPress: () =>
+                onSelectAddress(
+                  'Avenida Cabo Branco, 500 - Cabo Branco, João Pessoa - PB',
+                  'place-cabo-branco',
+                  { latitude: -7.1487, longitude: -34.7952 },
+                  undefined,
+                  precisao,
+                ),
+            },
+            testID,
+          ),
         ),
       ),
   };
 });
 
+// A janela do mapa vira um botão que confirma um ponto fixo.
+jest.mock('@/components/locais/ConfirmarLocalModal', () => ({
+  ConfirmarLocalModal: ({ visivel, onConfirmar }: any) => {
+    const { Text } = require('react-native');
+    return visivel ? (
+      <Text
+        testID="mock-confirmar-ponto"
+        onPress={() => onConfirmar({ latitude: -7.15, longitude: -34.8 })}
+      >
+        confirmar ponto
+      </Text>
+    ) : null;
+  },
+}));
+
 const ERRO_COORDENADAS = 'Selecione um endereço nas sugestões para validá-lo.';
 
 // Monta um formulário real com o schema da tela e liga o FormularioParada nele,
 // espelhando o objeto `formProps` de app/gestor/nova-entrega.tsx.
-function Harness() {
+function Harness({ onAddParada = jest.fn() }: { onAddParada?: jest.Mock }) {
   const {
     control,
     formState: { errors },
@@ -81,6 +109,7 @@ function Harness() {
       observacoes: '',
       latitude: undefined,
       longitude: undefined,
+      precisao: undefined,
     },
   });
 
@@ -95,7 +124,7 @@ function Harness() {
       clearErrors={clearErrors}
       handleSubmit={handleSubmit}
       watch={watch}
-      onAddParada={jest.fn()}
+      onAddParada={onAddParada}
       isLoading={false}
       retiradasDisponiveis={[]}
       vinculoSelecionado=""
@@ -154,6 +183,117 @@ describe('FormularioParada — erro de endereço', () => {
     fireEvent.press(screen.getByTestId('mock-selecionar'));
 
     await waitFor(() => expect(screen.getByText('Validado')).toBeTruthy());
+  });
+});
+
+const ERRO_CONFIRMAR = 'Confirme o local no mapa.';
+
+function preencherContato() {
+  fireEvent.changeText(
+    screen.getByPlaceholderText('Nome do destinatário'),
+    'Loja Teste',
+  );
+  fireEvent.changeText(
+    screen.getByPlaceholderText('(00) 00000-0000'),
+    '83999555555',
+  );
+}
+
+function adicionar() {
+  fireEvent.press(screen.getByText('+ Adicionar Parada'));
+}
+
+describe('FormularioParada — precisão do local', () => {
+  it('pino aproximado não salva: pede a confirmação no mapa', async () => {
+    const onAddParada = jest.fn();
+    render(<Harness onAddParada={onAddParada} />);
+
+    fireEvent.press(screen.getByTestId('mock-selecionar-aproximada'));
+    preencherContato();
+    adicionar();
+
+    await waitFor(() => expect(screen.getByText(ERRO_CONFIRMAR)).toBeTruthy());
+    expect(onAddParada).not.toHaveBeenCalled();
+    expect(screen.getByText('Localização aproximada')).toBeTruthy();
+    // Aproximado não é "Validado": o aviso do bloco do local fala por ele.
+    expect(screen.queryByText('Validado')).toBeNull();
+  });
+
+  it.each(['exata', 'confirmada'] as const)(
+    'pino %s salva direto',
+    async (precisao) => {
+      const onAddParada = jest.fn();
+      render(<Harness onAddParada={onAddParada} />);
+
+      fireEvent.press(screen.getByTestId(`mock-selecionar-${precisao}`));
+      preencherContato();
+      adicionar();
+
+      await waitFor(() => expect(onAddParada).toHaveBeenCalledTimes(1));
+      expect(onAddParada.mock.calls[0][0]).toMatchObject({ precisao });
+      expect(screen.queryByText(ERRO_CONFIRMAR)).toBeNull();
+    },
+  );
+
+  it('selo: Validado só no exato; confirmado mostra o selo do bloco do local', () => {
+    render(<Harness />);
+
+    fireEvent.press(screen.getByTestId('mock-selecionar-exata'));
+    expect(screen.getByText('Validado')).toBeTruthy();
+    expect(screen.queryByText('Local confirmado')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('mock-selecionar-confirmada'));
+    expect(screen.queryByText('Validado')).toBeNull();
+    expect(screen.getByText('Local confirmado')).toBeTruthy();
+  });
+
+  it('confirmar no mapa libera o salvar e limpa o erro', async () => {
+    const onAddParada = jest.fn();
+    render(<Harness onAddParada={onAddParada} />);
+
+    fireEvent.press(screen.getByTestId('mock-selecionar-aproximada'));
+    preencherContato();
+    adicionar();
+    await waitFor(() => expect(screen.getByText(ERRO_CONFIRMAR)).toBeTruthy());
+
+    fireEvent.press(screen.getByText('Confirmar no mapa'));
+    fireEvent.press(screen.getByTestId('mock-confirmar-ponto'));
+
+    await waitFor(() => expect(screen.queryByText(ERRO_CONFIRMAR)).toBeNull());
+    expect(screen.getByText('Local confirmado')).toBeTruthy();
+
+    adicionar();
+    await waitFor(() => expect(onAddParada).toHaveBeenCalledTimes(1));
+    expect(onAddParada.mock.calls[0][0]).toMatchObject({
+      latitude: -7.15,
+      longitude: -34.8,
+      precisao: 'confirmada',
+    });
+  });
+
+  it('digitar depois de confirmar volta a bloquear', async () => {
+    const onAddParada = jest.fn();
+    render(<Harness onAddParada={onAddParada} />);
+
+    fireEvent.press(screen.getByTestId('mock-selecionar-aproximada'));
+    fireEvent.press(screen.getByText('Confirmar no mapa'));
+    fireEvent.press(screen.getByTestId('mock-confirmar-ponto'));
+    await waitFor(() =>
+      expect(screen.getByText('Local confirmado')).toBeTruthy(),
+    );
+
+    fireEvent.changeText(
+      screen.getByTestId('mock-endereco'),
+      'Avenida Cabo Branco, 600',
+    );
+    preencherContato();
+    adicionar();
+
+    await waitFor(() =>
+      expect(screen.getByText(ERRO_COORDENADAS)).toBeTruthy(),
+    );
+    expect(onAddParada).not.toHaveBeenCalled();
+    expect(screen.queryByText('Local confirmado')).toBeNull();
   });
 });
 

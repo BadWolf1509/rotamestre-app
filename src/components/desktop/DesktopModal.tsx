@@ -573,11 +573,22 @@ export function DesktopModal({
       animationType={isDesktop ? 'fade' : 'slide'}
       onRequestClose={onClose}
     >
-      <Pressable
-        style={styles.overlay}
-        onPress={closeOnOverlayPress ? onClose : undefined}
-      >
+      {/*
+        O fundo é IRMÃO do conteúdo, atrás dele, e não seu pai: no Android a
+        view que ganha o toque como responder JS intercepta os movimentos dos
+        filhos nativos (JSResponderHandler). Com o conteúdo dentro de um
+        Pressable, o mapa da janela "Confirmar local" recebia toque e toque
+        duplo, mas nunca o arrasto. Nenhum ancestral do conteúdo pode disputar
+        o toque — guarda em __tests__/DesktopModal.test.tsx.
+      */}
+      <View style={styles.overlay}>
         <Pressable
+          testID="desktop-modal-fundo"
+          style={styles.fundo}
+          onPress={closeOnOverlayPress ? onClose : undefined}
+          accessible={false}
+        />
+        <View
           style={[
             styles.modalContainer,
             isDesktop ? styles.desktopModal : styles.mobileModal,
@@ -590,7 +601,6 @@ export function DesktopModal({
             !isDesktop && { bottom: Math.max(insets.bottom, 34) },
             contentStyle,
           ]}
-          onPress={(e) => e?.stopPropagation?.()}
         >
           {/* Header */}
           {title && (
@@ -614,8 +624,8 @@ export function DesktopModal({
           {shouldRenderFooter && (
             <View style={styles.footer}>{renderFooterContent(false)}</View>
           )}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </JanelaModalNativa>
   );
 }
@@ -687,6 +697,13 @@ const styles = StyleSheet.create((theme: Theme) => ({
     backgroundColor: theme.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  fundo: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   modalContainer: {
     backgroundColor: theme.colors.white,

@@ -116,6 +116,32 @@ describe('useParadasManagement', () => {
     expect(callbacks.onRotaOtimizadaReset).toHaveBeenCalled();
   });
 
+  it('a precisão do pino fica no formulário: não entra na parada nem no rascunho', async () => {
+    const { result } = renderHook(() => useSubject([createStop(0)]));
+
+    await act(async () => {
+      await result.current.onAddParada({
+        ...baseStop,
+        precisao: 'confirmada',
+      } as ParadaFormDataWithCoords);
+    });
+    expect(result.current.paradas[1]).not.toHaveProperty('precisao');
+
+    await act(async () => {
+      await result.current.onAddParada(
+        {
+          ...createStop(0),
+          observacoes: 'portão azul',
+          precisao: 'exata',
+        } as ParadaFormDataWithCoords,
+        undefined,
+        'stop-0',
+      );
+    });
+    expect(result.current.paradas[0].observacoes).toBe('portão azul');
+    expect(result.current.paradas[0]).not.toHaveProperty('precisao');
+  });
+
   it('geocodes a stop only when coordinates are absent', async () => {
     (photonService.geocodeAddress as jest.Mock).mockResolvedValue({
       coordenadas: { latitude: -23.51, longitude: -46.61 },
