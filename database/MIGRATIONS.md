@@ -4253,9 +4253,9 @@ do mesmo motorista. É o esperado.
 
 ---
 
-### ⏳ Migration 96: locais confirmados por loja (`locais_confirmados`)
+### ✅ Migration 96: locais confirmados por loja (`locais_confirmados`)
 
-**Arquivo:** `20261215180000_locais_confirmados.sql` · **⏳ ainda não aplicada** (revisão de RLS e sonda transacional pendentes).
+**Arquivo:** `20261215180000_locais_confirmados.sql` · **✅ aplicada em 17/12/2026** (pelo CLI, `db query --remote -f`; registrada em `schema_migrations` como `20261215180000`). Revisão de RLS (`rls-policy-reviewer`) aprovada depois da correção da troca de loja. **Sonda** `database/sondas/20261215180001_sonda_migration96.sql`: sem a migration, 0 OK e 11 FALHOU (tabela inexistente); com o corpo executado dentro do bloco (desfeito), 11/11 OK; depois de aplicada, 11/11 OK; produção conferida sem resíduo (0 linhas, nenhuma loja ou conta de sonda).
 
 **Por quê.** O app passa a lembrar, por loja, o ponto de porta que o gestor
 confirmou para cada endereço (spec
@@ -4270,7 +4270,7 @@ CHECK) por `current_user_is_gestor_of_unidade(unidade_id)`; **sem policy de
 DELETE**. Privilégios por coluna a `authenticated`: `SELECT` na tabela;
 `INSERT` e `UPDATE` só em `(unidade_id, chave, endereco, latitude, longitude)`
 (o upsert do app regrava essas colunas, por isso `unidade_id`/`chave` entram);
-nada a `anon`, nada a `service_role`. Gatilho `BEFORE UPDATE` recusa mudar
+nada a `anon`. A migration não concede nada a `service_role`, mas os privilégios padrão do Supabase no schema `public` dão a ele acesso total (conferido em 17/12/2026 com `has_table_privilege`), como em todas as tabelas; essa chave só existe no servidor do painel. Gatilho `BEFORE UPDATE` recusa mudar
 `unidade_id` ou `chave` (P0001 `LOCAL_CONFIRMADO_IMUTAVEL`), o que impede o
 gestor de duas lojas de mover a linha de A para B (um DELETE disfarçado), e
 `BEFORE INSERT OR UPDATE` grava `confirmado_por := auth.uid()` (fora dos grants)
