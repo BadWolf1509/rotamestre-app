@@ -5,6 +5,9 @@
  * O upsert manda SÓ as cinco colunas que `authenticated` pode gravar
  * (`confirmado_por`, `id` e datas ficam por conta do banco; mandá-las dá 42501).
  *
+ * Só endereço com número da porta entra na memória (`temNumeroDaPorta`):
+ * sem número, a rua inteira teria um ponto só.
+ *
  * Nenhuma das duas funções lança: falha da memória nunca pode travar o
  * cadastro da parada.
  */
@@ -12,7 +15,7 @@ import { logger } from '@/lib/logger';
 import { supabase } from '@/lib/supabase';
 import type { Coordenadas } from '@/types/endereco';
 
-import { chaveDoLocal } from './localDaParada';
+import { chaveDoLocal, temNumeroDaPorta } from './localDaParada';
 
 // numeric pode chegar como string; null/''/texto não viram (0, 0).
 function paraNumero(valor: unknown): number | null {
@@ -26,7 +29,7 @@ export async function buscarLocalConfirmado(
   unidadeId: string,
   endereco: string,
 ): Promise<Coordenadas | null> {
-  if (!unidadeId) return null;
+  if (!unidadeId || !temNumeroDaPorta(endereco)) return null;
   try {
     const { data, error } = await supabase
       .from('locais_confirmados')
@@ -54,7 +57,7 @@ export async function guardarLocalConfirmado(
   endereco: string,
   coordenadas: Coordenadas,
 ): Promise<boolean> {
-  if (!unidadeId) return false;
+  if (!unidadeId || !temNumeroDaPorta(endereco)) return false;
   try {
     const { error } = await supabase.from('locais_confirmados').upsert(
       {

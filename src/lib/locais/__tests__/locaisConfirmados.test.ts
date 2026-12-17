@@ -21,6 +21,7 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 const ENDERECO = 'Rua das Flores, 100, Centro, João Pessoa - PB';
+const SEM_NUMERO = 'Rua das Flores - Centro, João Pessoa - PB';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -91,6 +92,13 @@ describe('buscarLocalConfirmado', () => {
     await expect(buscarLocalConfirmado('u1', ENDERECO)).resolves.toBeNull();
   });
 
+  it('endereço sem número da porta devolve null sem consultar', async () => {
+    // A rua inteira cairia na mesma chave: o ponto de uma casa viraria o de
+    // todas as entregas sem número daquela rua.
+    await expect(buscarLocalConfirmado('u1', SEM_NUMERO)).resolves.toBeNull();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
   it('unidadeId vazio devolve null sem consultar', async () => {
     await expect(buscarLocalConfirmado('', ENDERECO)).resolves.toBeNull();
     expect(mockFrom).not.toHaveBeenCalled();
@@ -139,6 +147,13 @@ describe('guardarLocalConfirmado', () => {
       guardarLocalConfirmado('u1', ENDERECO, coordenadas),
     ).resolves.toBe(false);
     expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('endereço sem número da porta devolve false sem gravar', async () => {
+    await expect(
+      guardarLocalConfirmado('u1', SEM_NUMERO, coordenadas),
+    ).resolves.toBe(false);
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it('unidadeId vazio devolve false sem gravar', async () => {

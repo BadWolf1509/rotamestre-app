@@ -27,3 +27,21 @@ export function chaveDoLocal(endereco: string): string {
     .trim()
     .replace(SUFIXO_DE_PAIS, '');
 }
+
+/**
+ * Número da porta logo depois de uma vírgula: 1 a 5 dígitos, com letra ou
+ * complemento opcional ("14", "120B", "12-A"), seguido de " - ", "," ou do fim.
+ * O CEP (", 58040-490") e o dígito do nome da via ("BR-230", "Rua 7 de
+ * Setembro") não contam.
+ */
+const NUMERO_DA_PORTA =
+  /,\s*\d{1,5}[a-z]?(?!\d)(?!-\d{3}\b)(?:-[a-z])?\s*(?:-|,|$)/i;
+
+/**
+ * O endereço identifica uma porta? Sem número, a chave é a da rua inteira, e
+ * o ponto confirmado de uma casa viraria o de todas as entregas sem número
+ * daquela rua — por isso a memória de locais só vale com número.
+ */
+export function temNumeroDaPorta(endereco: string): boolean {
+  return NUMERO_DA_PORTA.test(endereco);
+}
