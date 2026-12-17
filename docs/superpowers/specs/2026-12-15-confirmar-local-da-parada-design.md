@@ -141,6 +141,13 @@ locais_confirmados
   certo).
 - **Leitura:** ao escolher uma sugestão, consulta a memória da loja ativa pela
   chave; achou → usa o ponto guardado com precisão `confirmada`.
+- **Só com número da porta (decidido em 17/12/2026, depois do teste no
+  navegador):** endereço sem número não é gravado nem consultado
+  (`temNumeroDaPorta`). Sem número, a chave é a rua inteira: duas entregas
+  na mesma rua sem número herdariam o ponto uma da outra, e a segunda ainda
+  chegaria como "Local confirmado". Custo aceito: estabelecimento sem número
+  ("Aeroporto, Bayeux") pede a confirmação no mapa a cada cadastro — o
+  parágrafo acima, de "uma vez por endereço por loja", vale só com número.
 
 ### Janela "Confirmar local"
 
