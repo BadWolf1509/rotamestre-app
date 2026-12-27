@@ -66,6 +66,8 @@ export interface IncidenteNaFila {
   fotoLocal?: string;
   /** Path no Storage, quando a foto já subiu (o reenvio não sobe de novo). */
   fotoPath?: string;
+  /** Havia foto, mas a cópia no aparelho falhou: o reporte sobe sem ela. */
+  fotoPerdida?: boolean;
   /** Momento do reporte no aparelho. */
   em: string;
   /** Recusas definitivas já sofridas (rede não conta). */
@@ -201,19 +203,40 @@ async function fotoExiste(fotoLocal: string): Promise<boolean> {
 
 /**
  * Guarda o incidente no aparelho, com cópia durável da foto. O mesmo `id` não
- * entra duas vezes. Lança se não conseguir guardar (quem chama avisa que o
- * reporte NÃO ficou salvo).
+ * entra duas vezes. Se só a cópia da foto falhar (disco cheio, cache da câmera
+ * já limpo), o reporte é guardado sem ela e `fotoPerdida` volta true, para quem
+ * chama avisar o motorista. Lança se não conseguir guardar o reporte (quem
+ * chama avisa que ele NÃO ficou salvo).
  */
-export async function enfileirarIncidente(i: IncidenteNaFila): Promise<void> {
-  const fotoLocal =
-    i.fotoLocal && !i.fotoPath
-      ? await guardarFotoNoAparelho(i.fotoLocal, i.id)
-      : undefined;
-  const item: IncidenteNaFila = { ...i, fotoLocal };
+export async function enfileirarIncidente(
+  i: IncidenteNaFila,
+): Promise<{ fotoPerdida: boolean }> {
+  let fotoLocal: string | undefined;
+  let fotoPerdida = false;
+  if (i.fotoLocal && !i.fotoPath) {
+    try {
+      fotoLocal = await guardarFotoNoAparelho(i.fotoLocal, i.id);
+    } catch (erroFoto) {
+      // O reporte vale mais que a foto, como no envio.
+      logger.warn(
+        '[FilaIncidentes] Falha ao copiar a foto; guarda sem ela',
+        erroFoto,
+      );
+      fotoPerdida = true;
+      // A cópia pode ter parado no meio; o id é novo a cada reporte.
+      await apagarFotoDoAparelho(`${DIRETORIO_FOTOS}${i.id}.jpg`);
+    }
+  }
+  const item: IncidenteNaFila = {
+    ...i,
+    fotoLocal,
+    ...(fotoPerdida ? { fotoPerdida } : {}),
+  };
   await mudarFila((fila) =>
     fila.some((x) => x.id === item.id) ? fila : [...fila, item],
   );
   avisarOuvintes();
+  return { fotoPerdida };
 }
 
 export async function lerDescartesDeIncidentes(
@@ -431,7 +454,11 @@ const portaIncidentesSupabase: PortaIncidentes = {
         {
           categoria: incidente.categoria,
           descricao: incidente.descricao,
-          tem_foto: !!(fotoPath || incidente.fotoLocal),
+          tem_foto: !!(
+            fotoPath ||
+            incidente.fotoLocal ||
+            incidente.fotoPerdida
+          ),
           foto_upload_sucesso: !!fotoPath,
           parada_id: incidente.paradaId,
           endereco: incidente.endereco,

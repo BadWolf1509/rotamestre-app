@@ -181,6 +181,70 @@ describe('enfileirarIncidente', () => {
     await enfileirarIncidente(i);
     expect(await lerFilaIncidentes()).toHaveLength(1);
   });
+
+  it('com a foto copiada, não diz que ela se perdeu', async () => {
+    const r = await enfileirarIncidente(
+      incidente({ motoristaId: 'mot-1', fotoLocal: 'file:///cache/cam.jpg' }),
+    );
+    expect(r).toEqual({ fotoPerdida: false });
+  });
+
+  it('a cópia da foto falha: guarda o reporte sem ela, avisa quem chama e ele sobe depois', async () => {
+    const i = incidente({
+      motoristaId: 'mot-1',
+      fotoLocal: 'file:///cache/cam.jpg',
+    });
+    // Disco cheio no meio da cópia: sobra um arquivo parcial.
+    jest
+      .requireMock('expo-file-system/legacy')
+      .copyAsync.mockImplementationOnce(async ({ to }: { to: string }) => {
+        arquivos.add(to);
+        throw new Error('ENOSPC');
+      });
+
+    const r = await enfileirarIncidente(i);
+
+    expect(r).toEqual({ fotoPerdida: true });
+    const [guardado] = await lerFilaIncidentes();
+    expect(guardado).toMatchObject({
+      id: i.id,
+      descricao: i.descricao,
+      fotoPerdida: true,
+    });
+    expect(guardado.fotoLocal).toBeUndefined();
+    expect(arquivos.size).toBe(0);
+
+    const servidor = criarServidor(() => 'mot-1');
+    const envio = await processarFilaIncidentes({
+      usuarioAtual: 'mot-1',
+      porta: servidor.porta,
+    });
+    expect(envio).toEqual({ enviados: 1, descartados: 0 });
+    expect(servidor.linhas[0]).toMatchObject({ id: i.id, foto_url: null });
+  });
+
+  it('não dá para criar a pasta das fotos: o reporte também fica guardado', async () => {
+    jest
+      .requireMock('expo-file-system/legacy')
+      .makeDirectoryAsync.mockRejectedValueOnce(new Error('EACCES'));
+
+    const r = await enfileirarIncidente(
+      incidente({ motoristaId: 'mot-1', fotoLocal: 'file:///cache/cam.jpg' }),
+    );
+
+    expect(r).toEqual({ fotoPerdida: true });
+    expect(await lerFilaIncidentes()).toHaveLength(1);
+  });
+
+  it('se o próprio reporte não puder ser gravado, lança', async () => {
+    jest
+      .requireMock('@react-native-async-storage/async-storage')
+      .setItem.mockRejectedValueOnce(new Error('disco cheio'));
+
+    await expect(
+      enfileirarIncidente(incidente({ motoristaId: 'mot-1' })),
+    ).rejects.toThrow('disco cheio');
+  });
 });
 
 describe('processarFilaIncidentes', () => {

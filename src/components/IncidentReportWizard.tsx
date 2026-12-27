@@ -70,6 +70,8 @@ interface IncidentReportWizardProps {
  */
 const MENSAGEM_INCIDENTE_NA_FILA =
   'Sem internet: o reporte ficou salvo no aparelho e será enviado quando a conexão voltar.';
+const MENSAGEM_INCIDENTE_NA_FILA_SEM_FOTO =
+  'Sem internet: o reporte ficou salvo no aparelho, mas sem a foto, que não pôde ser guardada. Ele será enviado quando a conexão voltar.';
 
 const STEPS: Step[] = [
   { id: 'category', title: 'Tipo de Problema' },
@@ -111,7 +113,7 @@ function IncidentReportWizardComponent({
   // Modal states
   const [showConfirmClose, setShowConfirmClose] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  // Registrado sem a foto (upload falhou nas tentativas): o sucesso avisa.
+  // Registrado ou guardado sem a foto (upload ou cópia falhou): o sucesso avisa.
   const [fotoPerdida, setFotoPerdida] = useState(false);
   // Sem rede: ficou na fila do aparelho (filaIncidentes.ts); o sucesso diz.
   const [enfileirado, setEnfileirado] = useState(false);
@@ -598,7 +600,11 @@ function IncidentReportWizardComponent({
 
 /** Texto do sucesso: na fila do aparelho, sem a foto, ou registrado. */
 function mensagemDeSucesso(enfileirado: boolean, fotoPerdida: boolean) {
-  if (enfileirado) return MENSAGEM_INCIDENTE_NA_FILA;
+  if (enfileirado) {
+    return fotoPerdida
+      ? MENSAGEM_INCIDENTE_NA_FILA_SEM_FOTO
+      : MENSAGEM_INCIDENTE_NA_FILA;
+  }
   return fotoPerdida
     ? 'Problema registrado, mas a foto não foi enviada.'
     : 'O problema foi registrado e será analisado pela gestão.';
