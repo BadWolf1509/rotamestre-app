@@ -112,6 +112,7 @@ jest.mock('@/hooks/useNovaEntrega', () => ({
     setVinculoSelecionado: jest.fn(),
     onAddParada: jest.fn(),
     localizarLote: jest.fn(),
+    confirmarLocalLote: jest.fn(),
     importParadas: jest.fn(),
     startEditParada: jest.fn(),
     cancelEditParada: jest.fn(),

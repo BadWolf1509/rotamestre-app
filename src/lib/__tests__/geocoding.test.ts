@@ -578,6 +578,28 @@ describe('geocodingService', () => {
       expect(result!.needsCoordinates).toBe(false);
     });
 
+    it('devolve a precisão: exata só com número no detalhe do Google', async () => {
+      mockViacepContainsCEP.mockReturnValue(false);
+      mockGoogleIsAvailable.mockReturnValue(true);
+      mockGoogleAutocompleteAddress.mockResolvedValue([mockGoogleSuggestion]);
+
+      mockGoogleGetPlaceDetails.mockResolvedValue({
+        ...mockEnderecoGeocodificado,
+        numero: '100',
+      });
+      const comNumero =
+        await geocodingService.autocompleteWithCoordinates('Rua X, 100');
+      expect(comNumero?.precisao).toBe('exata');
+
+      mockGoogleGetPlaceDetails.mockResolvedValue({
+        ...mockEnderecoGeocodificado,
+        numero: '',
+      });
+      const semNumero =
+        await geocodingService.autocompleteWithCoordinates('Rua X, 100');
+      expect(semNumero?.precisao).toBe('aproximada');
+    });
+
     it('should return null when coordinates cannot be resolved', async () => {
       mockViacepContainsCEP.mockReturnValue(false);
       mockGoogleIsAvailable.mockReturnValue(true);

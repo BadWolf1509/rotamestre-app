@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -11,8 +12,11 @@ import {
   View,
 } from 'react-native';
 
+import { ConfirmarLocalModal } from '@/components/locais/ConfirmarLocalModal';
+import { PrecisaoDoPino } from '@/components/locais/PrecisaoDoPino';
 import type {
   BulkParadaInput,
+  ConfirmarLocalLoteFn,
   EnderecoLocalizado,
   ImportParadasFn,
   LocalizarLoteFn,
@@ -23,10 +27,12 @@ import {
   DISTANCIA_CONFERIR_LOTE_KM,
   type FonteEnderecoLote,
 } from '@/lib/nova-entrega/localizarEnderecoLote';
+import type { Coordenadas } from '@/types/endereco';
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
 
 interface BulkStopImporterProps {
   onLocalizar: LocalizarLoteFn;
+  onConfirmarLocal: ConfirmarLocalLoteFn;
   onImport: ImportParadasFn;
   disabled?: boolean;
 }
@@ -40,15 +46,12 @@ interface Correcao {
   emVoo: boolean;
 }
 
-/**
- * Rótulo da origem da coordenada. O CEP sai do ViaCEP, mas a POSIÇÃO vem do
- * Photon sem viés da sede — é a do logradouro/CEP, não a do número; dizer só
- * "CEP" faria o gestor confiar demais nela.
- */
+/** Rótulo da origem do endereço; o quanto o ponto vale é do `PrecisaoDoPino`. */
 const ROTULO_FONTE: Record<FonteEnderecoLote, string> = {
   google: 'Google',
-  viacep: 'CEP (posição aproximada)',
+  viacep: 'CEP',
   photon: 'Photon',
+  loja: 'Memória da loja',
 };
 
 const PREFIXO_LINHA = /^Linha (\d+): /;
@@ -83,6 +86,12 @@ function rotuloAdicionar(quantidade: number): string {
   return quantidade === 1
     ? 'Adicionar 1 parada'
     : `Adicionar ${quantidade} paradas`;
+}
+
+function avisoLocaisPendentes(linhas: number[]): string {
+  return linhas.length === 1
+    ? `Confirme no mapa o local da linha ${linhas[0]} para adicionar.`
+    : `Confirme no mapa o local das linhas ${linhas.join(', ')} para adicionar.`;
 }
 
 function splitSemicolonLine(line: string): {
@@ -181,6 +190,7 @@ interface LinhaConferenciaProps {
   localizado: EnderecoLocalizado;
   correcao: Correcao | null;
   bloqueada: boolean;
+  onAbrirMapa: (linha: number) => void;
   onCorrigir: (localizado: EnderecoLocalizado) => void;
   onRemover: (linha: number) => void;
   onTextoCorrecao: (texto: string) => void;
@@ -197,6 +207,7 @@ function LinhaConferencia({
   localizado,
   correcao,
   bloqueada,
+  onAbrirMapa,
   onCorrigir,
   onRemover,
   onTextoCorrecao,
@@ -204,7 +215,7 @@ function LinhaConferencia({
   onCancelarCorrecao,
 }: LinhaConferenciaProps) {
   const { theme } = useUnistyles();
-  const { linha, item, enderecoEncontrado, fonte, distanciaSedeKm } =
+  const { linha, item, enderecoEncontrado, fonte, precisao, distanciaSedeKm } =
     localizado;
   const longe =
     distanciaSedeKm != null && distanciaSedeKm > DISTANCIA_CONFERIR_LOTE_KM;
@@ -238,6 +249,17 @@ function LinhaConferencia({
               </Text>
             </View>
           )}
+        </View>
+      )}
+
+      {!correcao && (
+        <View style={styles.precisao}>
+          <PrecisaoDoPino
+            precisao={precisao}
+            onAbrirMapa={() => onAbrirMapa(linha)}
+            desabilitado={bloqueada}
+            identificacao={`linha ${linha}`}
+          />
         </View>
       )}
 
@@ -306,10 +328,13 @@ function LinhaConferencia({
 /**
  * Importação em lote em duas etapas: colar → conferir. "Localizar endereços"
  * só resolve as linhas; nada vira parada até o gestor conferir texto colado ×
- * endereço encontrado e tocar em "Adicionar N paradas".
+ * endereço encontrado e tocar em "Adicionar N paradas". Ponto aproximado
+ * segura o "Adicionar" até ser confirmado no mapa, corrigido ou removido —
+ * a mesma exigência do cadastro manual.
  */
 export function BulkStopImporter({
   onLocalizar,
+  onConfirmarLocal,
   onImport,
   disabled = false,
 }: BulkStopImporterProps) {
@@ -325,6 +350,12 @@ export function BulkStopImporter({
   const [errosLocalizacao, setErrosLocalizacao] = useState<string[]>([]);
   const [removidas, setRemovidas] = useState<number[]>([]);
   const [correcao, setCorrecao] = useState<Correcao | null>(null);
+  // `linha` sobrevive ao fechar: a janela segue montada para o `DesktopModal`
+  // web devolver a rolagem da página, o que ele só faz ao mudar `visible`.
+  const [janela, setJanela] = useState<{ linha: number; aberta: boolean }>({
+    linha: 0,
+    aberta: false,
+  });
   const [resultErrors, setResultErrors] = useState<string[]>([]);
   const parsed = useMemo(() => parseBulkStops(text), [text]);
   /*
@@ -338,11 +369,56 @@ export function BulkStopImporter({
    */
   const geracaoRef = useRef(0);
 
+  const janelaAberta = janela.aberta;
+  /*
+   * Esc na web, com a janela do mapa por cima: o <dialog> dela fecha no
+   * keydown, e o Modal do importador ouve o keyup do MESMO toque — perguntar
+   * ali se a janela está aberta chega tarde, e a conferência inteira se
+   * perderia. Por isso o estado é anotado no keydown.
+   */
+  const escFoiDaJanelaRef = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible) return;
+    const anotar = (evento: KeyboardEvent) => {
+      if (evento.key === 'Escape' && !evento.repeat) {
+        escFoiDaJanelaRef.current = janelaAberta;
+      }
+    };
+    document.addEventListener('keydown', anotar, true);
+    return () => document.removeEventListener('keydown', anotar, true);
+  }, [visible, janelaAberta]);
+
   const localizando = progresso !== null;
   const podeLocalizar =
     !localizando && parsed.items.length > 0 && parsed.errors.length === 0;
 
+  const localizadoNaJanela = conferencia.find(
+    (item) => item.linha === janela.linha,
+  );
+  const linhasPendentes = conferencia
+    .filter((item) => item.precisao === 'aproximada')
+    .map((item) => item.linha);
+  const podeAdicionar =
+    conferencia.length > 0 && correcao === null && linhasPendentes.length === 0;
+
+  const fecharJanela = () =>
+    setJanela((atual) => ({ ...atual, aberta: false }));
+
+  const confirmarLocal = (
+    localizado: EnderecoLocalizado,
+    ponto: Coordenadas,
+  ) => {
+    const confirmado = onConfirmarLocal(localizado, ponto);
+    setConferencia((atual) =>
+      atual.map((item) =>
+        item.linha === confirmado.linha ? confirmado : item,
+      ),
+    );
+    fecharJanela();
+  };
+
   const limparConferencia = () => {
+    fecharJanela();
     setConferencia([]);
     setErrosLocalizacao([]);
     setRemovidas([]);
@@ -355,6 +431,19 @@ export function BulkStopImporter({
     setVisible(false);
     setEtapa('colar');
     limparConferencia();
+  };
+
+  /** Voltar do Android e Esc da web. */
+  const aoPedirFechamento = () => {
+    if (janelaAberta) {
+      fecharJanela();
+      return;
+    }
+    if (escFoiDaJanelaRef.current) {
+      escFoiDaJanelaRef.current = false;
+      return;
+    }
+    fechar();
   };
 
   const voltar = () => {
@@ -445,7 +534,7 @@ export function BulkStopImporter({
   const handleAdicionar = () => {
     // Correção aberta (em voo ou não): adicionar agora descartaria o texto
     // que o gestor está editando, sem aviso.
-    if (conferencia.length === 0 || correcao) return;
+    if (!podeAdicionar) return;
     const resultado = onImport(conferencia, {
       foraDoLote: parsed.items.length - conferencia.length,
     });
@@ -558,6 +647,7 @@ export function BulkStopImporter({
             localizado={localizado}
             correcao={correcao?.linha === localizado.linha ? correcao : null}
             bloqueada={correcao?.emVoo ?? false}
+            onAbrirMapa={(linha) => setJanela({ linha, aberta: true })}
             onCorrigir={(alvo) =>
               setCorrecao({
                 linha: alvo.linha,
@@ -581,6 +671,11 @@ export function BulkStopImporter({
         )}
       </ScrollView>
       {renderErros(errosLocalizacao)}
+      {linhasPendentes.length > 0 && (
+        <Text style={styles.pendentes}>
+          {avisoLocaisPendentes(linhasPendentes)}
+        </Text>
+      )}
       <View style={styles.footer}>
         <TouchableOpacity
           style={styles.cancelButton}
@@ -593,11 +688,10 @@ export function BulkStopImporter({
         <TouchableOpacity
           style={[
             styles.importButton,
-            (conferencia.length === 0 || correcao !== null) &&
-              styles.importButtonDisabled,
+            !podeAdicionar && styles.importButtonDisabled,
           ]}
           onPress={handleAdicionar}
-          disabled={conferencia.length === 0 || correcao !== null}
+          disabled={!podeAdicionar}
           accessibilityRole="button"
         >
           <Text style={styles.importText}>
@@ -628,7 +722,7 @@ export function BulkStopImporter({
         visible={visible}
         transparent
         animationType="fade"
-        onRequestClose={fechar}
+        onRequestClose={aoPedirFechamento}
       >
         <Pressable style={styles.overlay} onPress={fechar}>
           <Pressable
@@ -656,6 +750,18 @@ export function BulkStopImporter({
             {etapa === 'colar' ? renderEtapaColar() : renderEtapaConferir()}
           </Pressable>
         </Pressable>
+        {/* Dentro do Modal (o iOS não apresenta dois irmãos) e fora dos
+            Pressables: no Android, ancestral que responde ao toque tira o
+            arrasto do mapa. */}
+        {localizadoNaJanela && (
+          <ConfirmarLocalModal
+            visivel={janelaAberta}
+            endereco={localizadoNaJanela.item.endereco}
+            inicial={localizadoNaJanela}
+            onConfirmar={(ponto) => confirmarLocal(localizadoNaJanela, ponto)}
+            onCancelar={fecharJanela}
+          />
+        )}
       </Modal>
     </>
   );
@@ -853,6 +959,15 @@ const styles = StyleSheet.create((theme: Theme) => ({
     color: theme.colors.gray900,
     fontFamily: theme.typography.fontSansSemiBold,
     fontSize: theme.typography.xs,
+  },
+  precisao: {
+    marginTop: theme.spacing.sm,
+  },
+  pendentes: {
+    color: theme.colors.text,
+    fontFamily: theme.typography.fontSansSemiBold,
+    fontSize: theme.typography.sm,
+    marginTop: theme.spacing.md,
   },
   linhaAcoes: {
     flexDirection: 'row',

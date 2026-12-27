@@ -1,4 +1,8 @@
-import { chaveDoLocal, temNumeroDaPorta } from '../localDaParada';
+import {
+  chaveDoLocal,
+  numeroDaPorta,
+  temNumeroDaPorta,
+} from '../localDaParada';
 
 describe('chaveDoLocal', () => {
   it('ignora caixa, acento e espaços', () => {
@@ -44,5 +48,16 @@ describe('temNumeroDaPorta', () => {
     '',
   ])('sem número: %s', (endereco) => {
     expect(temNumeroDaPorta(endereco)).toBe(false);
+  });
+});
+
+describe('numeroDaPorta', () => {
+  it.each([
+    ['Rua X, 12-A - Centro, João Pessoa - PB', '12'],
+    ['Rua X, 120B, apto 302', '120'],
+    ['Rua 7 de Setembro, 45', '45'],
+    ['Rua X - Centro, 58040-490', null],
+  ])('%s → %s', (endereco, numero) => {
+    expect(numeroDaPorta(endereco)).toBe(numero);
   });
 });

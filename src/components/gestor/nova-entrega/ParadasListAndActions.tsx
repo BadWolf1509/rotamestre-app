@@ -9,6 +9,7 @@ import DraggableFlatList, {
 
 import { useSoltarNaLista } from '@/hooks/gestao-rotas/useSoltarNaLista';
 import type {
+  ConfirmarLocalLoteFn,
   ImportParadasFn,
   LocalizarLoteFn,
 } from '@/hooks/nova-entrega/useParadasManagement';
@@ -46,6 +47,7 @@ export interface ParadasListAndActionsProps {
   onEdit: (index: number) => void;
   onReorder: (data: Parada[]) => boolean | void;
   onLocalizarLote: LocalizarLoteFn;
+  onConfirmarLocalLote: ConfirmarLocalLoteFn;
   onImport: ImportParadasFn;
   onChangeDataRota: (value: string) => void;
   onGenerateRoute: () => void;
@@ -68,6 +70,7 @@ export const ParadasListAndActions = memo(function ParadasListAndActions({
   onEdit,
   onReorder,
   onLocalizarLote,
+  onConfirmarLocalLote,
   onImport,
   onChangeDataRota,
   onGenerateRoute,
@@ -176,6 +179,7 @@ export const ParadasListAndActions = memo(function ParadasListAndActions({
           ignorada — o gestor ficava só com o "N ignorada(s)" do toast. */}
       <BulkStopImporter
         onLocalizar={onLocalizarLote}
+        onConfirmarLocal={onConfirmarLocalLote}
         onImport={onImport}
         disabled={isLoading || paradas.length >= MAX_ROUTE_STOPS}
       />
