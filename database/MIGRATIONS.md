@@ -4280,9 +4280,9 @@ recusar a exclusão do usuário.
 
 ---
 
-### ⏳ Migration 97: "Km rodados" soma só as rotas concluídas
+### ✅ Migration 97: "Km rodados" soma só as rotas concluídas
 
-**Arquivo:** `20261227183000_km_rodados_so_concluidas.sql` · **⏳ não aplicada** (aguarda o OK do Wellinton). Aplicar como `postgres`; antes, conferir que o md5 do `prosrc` vivo é o do cabeçalho do arquivo (corpo da Migration 90) e rodar a sonda com o corpo na mesma execução. Não há ordem obrigatória com o app: assinatura e retorno são os mesmos.
+**Arquivo:** `20261227183000_km_rodados_so_concluidas.sql` · **✅ aplicada em 27/12/2026** (pelo CLI, `db query --remote`; registrada em `schema_migrations` como `20261227183000`). Antes, o md5 do `prosrc` vivo era o do corpo da Migration 90. **Sonda medida:** 5/5 OK com o corpo na mesma execução (desfeita) e 5/5 OK depois, sem resíduo. Revisão de RLS: APPROVE. Não há ordem obrigatória com o app: assinatura e retorno são os mesmos.
 
 **Por quê.** Em Meu Desempenho, "Km rodados" somava também as rotas canceladas,
 não executadas e pendentes: o motorista demo aparecia com 37 km e nenhuma rota
