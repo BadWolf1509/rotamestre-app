@@ -16,6 +16,7 @@ import type {
   RouteDraftValidation,
 } from '@/components/gestor/nova-entrega/types';
 import type {
+  ConfirmarLocalLoteFn,
   ImportParadasFn,
   LocalizarLoteFn,
 } from '@/hooks/nova-entrega/useParadasManagement';
@@ -137,6 +138,7 @@ export interface UseNovaEntregaReturn {
     allowDuplicate?: boolean,
   ) => Promise<boolean>;
   localizarLote: LocalizarLoteFn;
+  confirmarLocalLote: ConfirmarLocalLoteFn;
   importParadas: ImportParadasFn;
   startEditParada: (index: number) => void;
   cancelEditParada: () => void;
@@ -227,6 +229,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
     setParadas,
     rotaOtimizada,
     enderecoUnidade,
+    unidadeId: unidadeAtiva,
     onOrdemManualChange: setOrdemManual,
     onRotaOtimizadaReset: () => setRotaOtimizada(null),
     onDistanciaManualRealReset: resetDistanciaReal,
@@ -517,6 +520,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
     setVinculoSelecionado,
     onAddParada,
     localizarLote: paradasManagement.localizarLote,
+    confirmarLocalLote: paradasManagement.confirmarLocalLote,
     importParadas: paradasManagement.importParadas,
     startEditParada,
     cancelEditParada,

@@ -6,6 +6,7 @@ import type {
   ParadaFormDataWithCoords,
   RotaOtimizadaState,
 } from '@/components/gestor/nova-entrega/types';
+import { guardarLocalConfirmado } from '@/lib/locais/locaisConfirmados';
 import { localizarEnderecoLote } from '@/lib/nova-entrega/localizarEnderecoLote';
 import { photonService } from '@/lib/photon';
 import { MAX_ROUTE_STOPS } from '@/lib/routeOptimization';
@@ -23,7 +24,12 @@ jest.mock('@/lib/photon', () => ({
   },
 }));
 
+jest.mock('@/lib/locais/locaisConfirmados', () => ({
+  guardarLocalConfirmado: jest.fn().mockResolvedValue(true),
+}));
+
 jest.mock('@/lib/nova-entrega/localizarEnderecoLote', () => ({
+  ...jest.requireActual('@/lib/nova-entrega/localizarEnderecoLote'),
   localizarEnderecoLote: jest.fn(),
 }));
 
@@ -72,6 +78,7 @@ describe('useParadasManagement', () => {
   function useSubject(
     initial: Parada[] = [],
     rotaOtimizada: RotaOtimizadaState | null = null,
+    unidadeId: string | null = 'loja-1',
   ) {
     const [paradas, setParadas] = useState(initial);
     const management = useParadasManagement({
@@ -79,6 +86,7 @@ describe('useParadasManagement', () => {
       setParadas,
       rotaOtimizada,
       enderecoUnidade: sede,
+      unidadeId,
       ...callbacks,
     });
     return { paradas, ...management };
@@ -384,6 +392,7 @@ describe('useParadasManagement', () => {
         latitude: -7.12,
         longitude: -34.88,
         fonte: 'google',
+        precisao: 'exata',
         distanciaSedeKm: 2.5,
         ...overrides,
       };
@@ -395,6 +404,7 @@ describe('useParadasManagement', () => {
         latitude: -7.12,
         longitude: -34.88,
         fonte: 'google' as const,
+        precisao: 'exata' as const,
         distanciaSedeKm: 2.5,
       };
     }
@@ -422,13 +432,15 @@ describe('useParadasManagement', () => {
           'Linha 9: endereço não localizado.',
         ],
       });
-      expect(localizarMock).toHaveBeenCalledWith('Rua Lote 3, 10', {
-        latitude: sede.latitude,
-        longitude: sede.longitude,
-      });
+      expect(localizarMock).toHaveBeenCalledWith(
+        'Rua Lote 3, 10',
+        { latitude: sede.latitude, longitude: sede.longitude },
+        'loja-1',
+      );
       // A duplicada não gasta chamada do Places.
       expect(localizarMock).not.toHaveBeenCalledWith(
         existing.endereco,
+        expect.anything(),
         expect.anything(),
       );
       expect(result.current.paradas).toEqual([existing]);
@@ -517,6 +529,43 @@ describe('useParadasManagement', () => {
       });
     });
 
+    it('confirmarLocalLote troca o ponto, refaz a distância e guarda pelo texto colado', () => {
+      const { result } = renderHook(() => useSubject());
+      const antes = localizado(linha(3), {
+        enderecoEncontrado: 'Rua Homônima, 10 - Outra Cidade',
+        precisao: 'aproximada',
+        distanciaSedeKm: 45,
+      });
+      const ponto = { latitude: -7.11, longitude: -34.9 };
+
+      const depois = result.current.confirmarLocalLote(antes, ponto);
+
+      expect(depois).toEqual({
+        ...antes,
+        ...ponto,
+        precisao: 'confirmada',
+        distanciaSedeKm: expect.closeTo(1.11, 1),
+      });
+      expect(guardarLocalConfirmado).toHaveBeenCalledTimes(1);
+      expect(guardarLocalConfirmado).toHaveBeenCalledWith(
+        'loja-1',
+        'Rua Lote 3, 10',
+        ponto,
+      );
+    });
+
+    it('confirmarLocalLote sem loja ativa confirma a linha e não grava', () => {
+      const { result } = renderHook(() => useSubject([], null, null));
+
+      const depois = result.current.confirmarLocalLote(
+        localizado(linha(3), { precisao: 'aproximada' }),
+        { latitude: -7.11, longitude: -34.9 },
+      );
+
+      expect(depois.precisao).toBe('confirmada');
+      expect(guardarLocalConfirmado).not.toHaveBeenCalled();
+    });
+
     it('importParadas cria as paradas com a coordenada confirmada, sem geocodificar', () => {
       const existing = createStop(0);
       const { result } = renderHook(() => useSubject([existing]));
@@ -546,6 +595,7 @@ describe('useParadasManagement', () => {
         ordem: 2,
       });
       expect(result.current.paradas[1]).not.toHaveProperty('linha');
+      expect(result.current.paradas[1]).not.toHaveProperty('precisao');
       expect(result.current.paradas[2]).toMatchObject({
         tipo: 'retirada',
         ordem: 3,

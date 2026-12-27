@@ -106,6 +106,7 @@ describe('ParadasListAndActions', () => {
     onRemove: jest.fn(),
     onEdit: jest.fn(),
     onReorder: jest.fn(),
+    onConfirmarLocalLote: jest.fn(),
     onLocalizarLote: jest
       .fn()
       .mockResolvedValue({ localizados: [], erros: [] }),
@@ -275,6 +276,7 @@ describe('ParadasListAndActions', () => {
           latitude: -7.1,
           longitude: -34.9,
           fonte: 'google',
+          precisao: 'exata' as const,
           distanciaSedeKm: 1,
         })),
         erros: [erroDuplicada],

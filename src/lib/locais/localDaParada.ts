@@ -35,7 +35,12 @@ export function chaveDoLocal(endereco: string): string {
  * Setembro") não contam.
  */
 const NUMERO_DA_PORTA =
-  /,\s*\d{1,5}[a-z]?(?!\d)(?!-\d{3}\b)(?:-[a-z])?\s*(?:-|,|$)/i;
+  /,\s*(\d{1,5})[a-z]?(?!\d)(?!-\d{3}\b)(?:-[a-z])?\s*(?:-|,|$)/i;
+
+/** Os dígitos do número da porta ("12-A" → "12"), ou null sem número. */
+export function numeroDaPorta(endereco: string): string | null {
+  return NUMERO_DA_PORTA.exec(endereco)?.[1] ?? null;
+}
 
 /**
  * O endereço identifica uma porta? Sem número, a chave é a da rua inteira, e
@@ -43,5 +48,5 @@ const NUMERO_DA_PORTA =
  * daquela rua — por isso a memória de locais só vale com número.
  */
 export function temNumeroDaPorta(endereco: string): boolean {
-  return NUMERO_DA_PORTA.test(endereco);
+  return numeroDaPorta(endereco) !== null;
 }

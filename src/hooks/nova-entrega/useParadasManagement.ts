@@ -8,8 +8,10 @@ import type {
   ParadasStatus,
   RotaOtimizadaState,
 } from '@/components/gestor/nova-entrega/types';
+import { guardarLocalConfirmado } from '@/lib/locais/locaisConfirmados';
 import { logger } from '@/lib/logger';
 import {
+  distanciaDaSedeKm,
   localizarEnderecoLote,
   type EnderecoLoteResolvido,
 } from '@/lib/nova-entrega/localizarEnderecoLote';
@@ -19,6 +21,7 @@ import {
   MAX_ROUTE_STOPS,
   WAYPOINTS_RECOMENDADO,
 } from '@/lib/routeOptimization';
+import type { Coordenadas } from '@/types/endereco';
 
 import {
   encontrarParadaDuplicada,
@@ -77,6 +80,12 @@ export type LocalizarLoteFn = (
   opcoes?: LocalizarLoteOpcoes,
 ) => Promise<LocalizarLoteResult>;
 
+/** Devolve a linha com o ponto que o gestor marcou no mapa. */
+export type ConfirmarLocalLoteFn = (
+  localizado: EnderecoLocalizado,
+  ponto: Coordenadas,
+) => EnderecoLocalizado;
+
 export type ImportParadasFn = (
   confirmados: EnderecoLocalizado[],
   opcoes?: ImportParadasOpcoes,
@@ -94,6 +103,8 @@ export interface UseParadasManagementReturn {
   ) => Promise<boolean>;
   /** Localiza as linhas (uma por vez) sem criar paradas. */
   localizarLote: LocalizarLoteFn;
+  /** Marca o ponto da linha como confirmado e o guarda na memória da loja. */
+  confirmarLocalLote: ConfirmarLocalLoteFn;
   /** Cria as paradas conferidas, com a coordenada confirmada. */
   importParadas: ImportParadasFn;
   removeParada: (index: number) => void;
@@ -109,6 +120,8 @@ export interface UseParadasManagementOptions {
   rotaOtimizada: RotaOtimizadaState | null;
   /** Sede da loja: viés da busca do lote e base da distância conferida. */
   enderecoUnidade: EnderecoUnidade | null;
+  /** Loja ativa: dona da memória de locais confirmados. */
+  unidadeId: string | null;
   onOrdemManualChange: (manual: boolean) => void;
   onRotaOtimizadaReset: () => void;
   onDistanciaManualRealReset: () => void;
@@ -167,6 +180,7 @@ export function useParadasManagement({
   setParadas,
   rotaOtimizada,
   enderecoUnidade,
+  unidadeId,
   onOrdemManualChange,
   onRotaOtimizadaReset,
   onDistanciaManualRealReset,
@@ -312,6 +326,13 @@ export function useParadasManagement({
 
   const sedeLatitude = enderecoUnidade?.latitude;
   const sedeLongitude = enderecoUnidade?.longitude;
+  const sede = useMemo<Coordenadas | null>(
+    () =>
+      sedeLatitude != null && sedeLongitude != null
+        ? { latitude: sedeLatitude, longitude: sedeLongitude }
+        : null,
+    [sedeLatitude, sedeLongitude],
+  );
 
   /**
    * Fase 1 do lote: localiza cada linha e devolve para conferência, sem tocar
@@ -329,10 +350,6 @@ export function useParadasManagement({
       items: BulkParadaInput[],
       opcoes?: LocalizarLoteOpcoes,
     ): Promise<LocalizarLoteResult> => {
-      const sede =
-        sedeLatitude != null && sedeLongitude != null
-          ? { latitude: sedeLatitude, longitude: sedeLongitude }
-          : null;
       const localizados: EnderecoLocalizado[] = [];
       const erros: string[] = [];
 
@@ -357,7 +374,11 @@ export function useParadasManagement({
 
           let resolvido: EnderecoLoteResolvido | null = null;
           try {
-            resolvido = await localizarEnderecoLote(item.endereco, sede);
+            resolvido = await localizarEnderecoLote(
+              item.endereco,
+              sede,
+              unidadeId,
+            );
           } catch (error) {
             // A lib já se protege; isto é rede de segurança para uma linha
             // não derrubar o lote inteiro.
@@ -380,7 +401,29 @@ export function useParadasManagement({
         setIsLoading(false);
       }
     },
-    [paradas, sedeLatitude, sedeLongitude],
+    [paradas, sede, unidadeId],
+  );
+
+  /**
+   * A memória guarda o texto COLADO, não o endereço encontrado: o encontrado
+   * pode ser de outra rua ou cidade (é por isso que o gestor arrastou o mapa),
+   * e gravar o ponto certo sob o endereço errado estragaria o cadastro manual.
+   * `guardarLocalConfirmado` nunca lança e já registra a própria falha.
+   */
+  const confirmarLocalLote = useCallback<ConfirmarLocalLoteFn>(
+    (localizado, ponto) => {
+      if (unidadeId) {
+        void guardarLocalConfirmado(unidadeId, localizado.item.endereco, ponto);
+      }
+      return {
+        ...localizado,
+        latitude: ponto.latitude,
+        longitude: ponto.longitude,
+        precisao: 'confirmada',
+        distanciaSedeKm: distanciaDaSedeKm(ponto, sede),
+      };
+    },
+    [sede, unidadeId],
   );
 
   /**
@@ -585,6 +628,7 @@ export function useParadasManagement({
     isLoading,
     onAddParada,
     localizarLote,
+    confirmarLocalLote,
     importParadas,
     removeParada,
     moveParadaUp,

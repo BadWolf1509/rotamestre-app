@@ -1,6 +1,8 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import React from 'react';
+import { Modal, Platform } from 'react-native';
 
+import type { ConfirmarLocalModalProps } from '@/components/locais/types';
 import type {
   BulkImportResult,
   BulkParadaInput,
@@ -11,6 +13,29 @@ import type {
 import { logger } from '@/lib/logger';
 
 import { BulkStopImporter, parseBulkStops } from '../BulkStopImporter';
+
+// A janela tem testes próprios; aqui interessa o que o importador passa a ela.
+jest.mock('@/components/locais/ConfirmarLocalModal', () => ({
+  ConfirmarLocalModal: ({
+    visivel,
+    endereco,
+    inicial,
+    onConfirmar,
+    onCancelar,
+  }: ConfirmarLocalModalProps) => {
+    const { Text } = require('react-native');
+    if (!visivel) return null;
+    return (
+      <>
+        <Text>{`janela: ${endereco} em ${inicial.latitude},${inicial.longitude}`}</Text>
+        <Text onPress={() => onConfirmar({ latitude: -7.5, longitude: -34.5 })}>
+          confirmar-janela
+        </Text>
+        <Text onPress={onCancelar}>cancelar-janela</Text>
+      </>
+    );
+  },
+}));
 
 jest.mock('@/lib/logger', () => ({
   logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn() },
@@ -102,6 +127,7 @@ describe('BulkStopImporter — conferência do lote', () => {
       latitude: -7.12,
       longitude: -34.88,
       fonte: 'google',
+      precisao: 'exata',
       distanciaSedeKm: 2.5,
       ...overrides,
     };
@@ -128,24 +154,40 @@ describe('BulkStopImporter — conferência do lote', () => {
     linhasAdicionadas: confirmados.map((item) => item.linha),
   });
 
+  const confirmarPonto = (
+    item: EnderecoLocalizado,
+    ponto: { latitude: number; longitude: number },
+  ): EnderecoLocalizado => ({
+    ...item,
+    ...ponto,
+    precisao: 'confirmada',
+    distanciaSedeKm: 7,
+  });
+
   function montar({
     texto = linhas.slice(0, 2).join('\n'),
     onLocalizar = jest.fn(localizarPadrao),
     onImport = jest.fn(importarTudo),
+    onConfirmarLocal = jest.fn(confirmarPonto),
   }: {
     texto?: string;
     onLocalizar?: jest.Mock;
     onImport?: jest.Mock;
+    onConfirmarLocal?: jest.Mock;
   } = {}) {
     const tela = render(
-      <BulkStopImporter onLocalizar={onLocalizar} onImport={onImport} />,
+      <BulkStopImporter
+        onLocalizar={onLocalizar}
+        onConfirmarLocal={onConfirmarLocal}
+        onImport={onImport}
+      />,
     );
     fireEvent.press(tela.getByText('Importar em lote'));
     fireEvent.changeText(
       tela.getByLabelText('Linhas de paradas para importação'),
       texto,
     );
-    return { ...tela, onLocalizar, onImport };
+    return { ...tela, onLocalizar, onImport, onConfirmarLocal };
   }
 
   async function localizar(tela: ReturnType<typeof montar>) {
@@ -212,7 +254,7 @@ describe('BulkStopImporter — conferência do lote', () => {
     );
   });
 
-  it('rotula a fonte com honestidade: CEP é posição aproximada', async () => {
+  it('rotula a origem de cada endereço', async () => {
     const tela = montar({
       onLocalizar: jest.fn(async (items: BulkParadaInput[]) => ({
         localizados: [
@@ -224,7 +266,7 @@ describe('BulkStopImporter — conferência do lote', () => {
     });
     await localizar(tela);
 
-    expect(tela.getByText('CEP (posição aproximada)')).toBeTruthy();
+    expect(tela.getByText('CEP')).toBeTruthy();
     expect(tela.getByText('Photon')).toBeTruthy();
   });
 
@@ -384,6 +426,165 @@ describe('BulkStopImporter — conferência do lote', () => {
       tela.getByLabelText('Linhas de paradas para importação').props.value,
     ).toBe(texto);
     expect(tela.onImport).not.toHaveBeenCalled();
+  });
+
+  describe('ponto aproximado', () => {
+    /** Linha 1 exata, linha 2 aproximada. */
+    const comAproximada = () =>
+      jest.fn(async (items: BulkParadaInput[]) => ({
+        localizados: items.map((item) =>
+          localizado(item, {
+            precisao: item.linha === 2 ? 'aproximada' : 'exata',
+          }),
+        ),
+        erros: [],
+      }));
+    const aviso = 'Confirme no mapa o local da linha 2 para adicionar.';
+
+    it('distingue a linha aproximada e segura o "Adicionar"', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+
+      expect(tela.getAllByText('Localização aproximada')).toHaveLength(1);
+      expect(tela.getByLabelText('Confirmar linha 2 no mapa')).toBeTruthy();
+      expect(tela.getByLabelText('Ajustar linha 1 no mapa')).toBeTruthy();
+      expect(tela.getByText(aviso)).toBeTruthy();
+      expect(tela.getByText('Adicionar 2 paradas')).toBeDisabled();
+    });
+
+    it('confirmar no mapa troca o ponto da linha e libera o "Adicionar"', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+
+      fireEvent.press(tela.getByLabelText('Confirmar linha 2 no mapa'));
+      expect(tela.getByText('janela: Rua B, 20 em -7.12,-34.88')).toBeTruthy();
+      fireEvent.press(tela.getByText('confirmar-janela'));
+
+      expect(tela.queryByText('confirmar-janela')).toBeNull();
+      expect(tela.queryByText('Localização aproximada')).toBeNull();
+      expect(tela.getByText('Local confirmado')).toBeTruthy();
+      expect(tela.getByText('7,0 km da sede')).toBeTruthy();
+      expect(tela.queryByText(aviso)).toBeNull();
+
+      fireEvent.press(tela.getByText('Adicionar 2 paradas'));
+      const [confirmados] = tela.onImport.mock.calls[0];
+      expect(confirmados[0]).toMatchObject({ linha: 1, latitude: -7.12 });
+      expect(confirmados[1]).toMatchObject({
+        linha: 2,
+        latitude: -7.5,
+        longitude: -34.5,
+      });
+    });
+
+    it('cancelar a janela mantém a linha pendente e não grava', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+
+      fireEvent.press(tela.getByLabelText('Confirmar linha 2 no mapa'));
+      fireEvent.press(tela.getByText('cancelar-janela'));
+
+      expect(tela.onConfirmarLocal).not.toHaveBeenCalled();
+      expect(tela.getByText('Localização aproximada')).toBeTruthy();
+      expect(tela.getByText('Adicionar 2 paradas')).toBeDisabled();
+    });
+
+    it('remover a linha aproximada libera as outras', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+
+      fireEvent.press(tela.getByLabelText('Remover linha 2'));
+
+      expect(tela.queryByText(aviso)).toBeNull();
+      expect(tela.getByText('Adicionar 1 parada')).toBeEnabled();
+    });
+
+    it('corrigir uma linha confirmada vale o ponto novo, de novo aproximado', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+      fireEvent.press(tela.getByLabelText('Confirmar linha 2 no mapa'));
+      fireEvent.press(tela.getByText('confirmar-janela'));
+
+      fireEvent.press(tela.getByLabelText('Corrigir linha 2'));
+      await act(async () => {
+        fireEvent.press(tela.getByText('Localizar de novo'));
+      });
+
+      expect(tela.getByText('Localização aproximada')).toBeTruthy();
+      expect(tela.getByText('Adicionar 2 paradas')).toBeDisabled();
+    });
+
+    it('voltar do Android fecha só a janela do mapa', async () => {
+      const tela = montar({ onLocalizar: comAproximada() });
+      await localizar(tela);
+      fireEvent.press(tela.getByLabelText('Confirmar linha 2 no mapa'));
+
+      act(() => {
+        tela.UNSAFE_getByType(Modal).props.onRequestClose();
+      });
+
+      expect(tela.queryByText('confirmar-janela')).toBeNull();
+      expect(tela.getByText('Rua B, 20')).toBeTruthy();
+    });
+
+    describe('Esc na web', () => {
+      const original = Platform.OS;
+      const ouvintes = new Map<string, (evento: unknown) => void>();
+      const documentoOriginal = Object.getOwnPropertyDescriptor(
+        globalThis,
+        'document',
+      );
+
+      beforeEach(() => {
+        ouvintes.clear();
+        Object.defineProperty(Platform, 'OS', {
+          value: 'web',
+          configurable: true,
+        });
+        Object.defineProperty(globalThis, 'document', {
+          configurable: true,
+          value: {
+            addEventListener: (tipo: string, fn: (e: unknown) => void) =>
+              ouvintes.set(tipo, fn),
+            removeEventListener: (tipo: string) => ouvintes.delete(tipo),
+          },
+        });
+      });
+
+      afterEach(() => {
+        Object.defineProperty(Platform, 'OS', {
+          value: original,
+          configurable: true,
+        });
+        if (documentoOriginal) {
+          Object.defineProperty(globalThis, 'document', documentoOriginal);
+        } else {
+          Reflect.deleteProperty(globalThis, 'document');
+        }
+      });
+
+      it('o Esc que fecha a janela não leva a conferência junto; o seguinte fecha', async () => {
+        const tela = montar({ onLocalizar: comAproximada() });
+        await localizar(tela);
+        fireEvent.press(tela.getByLabelText('Confirmar linha 2 no mapa'));
+        const esc = () =>
+          ouvintes.get('keydown')?.({ key: 'Escape', repeat: false });
+        const keyupDoModal = () =>
+          act(() => {
+            tela.UNSAFE_getByType(Modal).props.onRequestClose();
+          });
+
+        // keydown → o <dialog> cancela e fecha → keyup chega ao Modal de trás.
+        act(esc);
+        fireEvent.press(tela.getByText('cancelar-janela'));
+        keyupDoModal();
+        expect(tela.getByText('Rua B, 20')).toBeTruthy();
+
+        act(esc);
+        keyupDoModal();
+        expect(tela.queryByText('Rua B, 20')).toBeNull();
+        tela.unmount();
+      });
+    });
   });
 
   describe('falhas e corridas da correção', () => {

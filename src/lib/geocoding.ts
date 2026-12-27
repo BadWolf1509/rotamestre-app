@@ -146,6 +146,12 @@ export interface SugestaoResolvida {
   descricao: string;
 }
 
+/** Sugestão já com o ponto e o quanto ele vale. */
+type SugestaoComCoordenadas = UnifiedPlaceSuggestion & {
+  coordinates: Coordenadas;
+  precisao: SugestaoResolvida['precisao'];
+};
+
 export interface OpcoesResolverSugestao {
   sessionToken?: string;
   /** Número que a pessoa digitou, quando a sugestão escolhida não o traz. */
@@ -467,12 +473,12 @@ export const geocodingService = {
    *
    * @param input - Texto digitado
    * @param locationBias - Bias de localização
-   * @returns Primeira sugestão com coordenadas ou null
+   * @returns Primeira sugestão com coordenadas e a precisão delas, ou null
    */
   async autocompleteWithCoordinates(
     input: string,
     locationBias?: Coordenadas,
-  ): Promise<UnifiedPlaceSuggestion | null> {
+  ): Promise<SugestaoComCoordenadas | null> {
     // Uma sessão do Places por endereço: a consulta e o detalhe da 1ª
     // sugestão saem cobrados juntos.
     const sessaoPlaces = gerarUuid();
@@ -488,22 +494,19 @@ export const geocodingService = {
 
     const first = suggestions[0];
 
-    // Se já tem coordenadas, retornar
-    if (first.coordinates) {
-      return first;
-    }
+    const resolvida = await this.resolverSugestao(first, {
+      sessionToken: sessaoPlaces,
+    });
 
-    // Buscar coordenadas
-    const coords = await this.getCoordinates(first, sessaoPlaces);
-
-    if (!coords) {
+    if (!resolvida) {
       return null;
     }
 
     return {
       ...first,
-      coordinates: coords,
+      coordinates: resolvida.coordenadas,
       needsCoordinates: false,
+      precisao: resolvida.precisao,
     };
   },
 
