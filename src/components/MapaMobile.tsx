@@ -16,6 +16,7 @@ import { ParadaCallout } from '@/components/map/mobile/markers/ParadaCallout';
 import { ParadaMarker } from '@/components/map/mobile/markers/ParadaMarker';
 import { mapMobileStyles as styles } from '@/components/map/mobile/styles';
 import { useBalaoSobreposto } from '@/components/map/mobile/useBalaoSobreposto';
+import type { AreaDoMapa } from '@/components/map/mobile/useMapFitPadding';
 import { PinoDaUnidade } from '@/components/map/PinoDaUnidade';
 import {
   pontoQueContem,
@@ -84,6 +85,9 @@ export function MapaMobile({
     string | null
   >(null);
 
+  // Medida pelo onLayout da camada do balão; muda quando o celular gira.
+  const [areaDoMapa, setAreaDoMapa] = useState<AreaDoMapa | null>(null);
+
   // Filter + categorize paradas
   const {
     paradasComCoord,
@@ -103,6 +107,7 @@ export function MapaMobile({
   // Camera ref + initial camera position
   const { cameraRef, initialCamera } = useMobileMapCamera(
     paradasComCoord as Parada[],
+    areaDoMapa,
   );
 
   // Location centering
@@ -119,7 +124,12 @@ export function MapaMobile({
 
   // Navigation: next stop + fit-all + open external nav app
   const { proximaParadaPendente, handleNavigate, handleFitAll } =
-    useNavigationActions(paradasReais, paradasComCoord as Parada[], cameraRef);
+    useNavigationActions(
+      paradasReais,
+      paradasComCoord as Parada[],
+      cameraRef,
+      areaDoMapa,
+    );
 
   // Toque no pino já selecionado: abre as ações e fecha o balão do
   // checkpoint, como o 1º toque (handleMarkerPress) já faz.
@@ -154,10 +164,6 @@ export function MapaMobile({
     checkpointSelecionado?.ponto ?? pinoSelecionado?.principal;
 
   const mapRef = useRef<MapRef>(null);
-  const [areaDoMapa, setAreaDoMapa] = useState<{
-    largura: number;
-    altura: number;
-  } | null>(null);
   const { ponto, onRegionWillChange, onRegionDidChange } = useBalaoSobreposto({
     mapRef,
     cameraRef,

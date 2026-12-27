@@ -345,6 +345,92 @@ describe('useMotoristaSelection', () => {
     });
   });
 
+  // Depois de criar uma rota a tela continua montada: o cartão do motorista
+  // seguia com "0 rotas pendentes" ao montar a próxima.
+  describe('atualizarEmSilencio', () => {
+    const vinculo = {
+      usuario_id: 'user-1',
+      usuarios: {
+        id: 'user-1',
+        nome: 'Ana',
+        email: 'ana@test.com',
+        ativo: true,
+      },
+    };
+    let rotas: unknown[];
+    let falha: boolean;
+
+    beforeEach(() => {
+      rotas = [];
+      falha = false;
+      mockFrom.mockImplementation(((tabela: string) => ({
+        select: () =>
+          criarCadeia(
+            falha
+              ? { data: null, error: { message: 'sem rede' } }
+              : {
+                  data:
+                    tabela === 'usuario_unidades'
+                      ? [vinculo]
+                      : tabela === 'rotas'
+                        ? rotas
+                        : [],
+                  error: null,
+                },
+          ),
+      })) as never);
+    });
+    afterEach(() => {
+      mockFrom.mockImplementation(() => ({ select: mockSelect }));
+    });
+
+    async function montar(onError?: (m: string) => void) {
+      mockBuscarRotasEmOutraLoja.mockResolvedValue(new Map([['user-1', 1]]));
+      const carregando: boolean[] = [];
+      const view = renderHook(() => {
+        const r = useMotoristaSelection(onError, '2026-12-27');
+        carregando.push(r.isLoading);
+        return r;
+      });
+      await waitFor(() =>
+        expect(view.result.current.motoristas[0]).toMatchObject({
+          rotasPendentes: 0,
+          rotasEmOutraLoja: 1,
+        }),
+      );
+      carregando.length = 0;
+      return { ...view, carregando };
+    }
+
+    it('traz a rota nova sem mostrar carregamento nem perder a outra loja', async () => {
+      const { result, carregando } = await montar();
+      rotas = [{ id: 'r1', motorista_id: 'user-1', status: 'pendente' }];
+
+      await act(async () => {
+        await result.current.atualizarEmSilencio();
+      });
+
+      expect(result.current.motoristas[0]).toMatchObject({
+        rotasPendentes: 1,
+        rotasEmOutraLoja: 1,
+      });
+      expect(carregando).not.toContain(true);
+    });
+
+    it('falha mantém a lista atual, sem toast de erro', async () => {
+      const onError = jest.fn();
+      const { result } = await montar(onError);
+      falha = true;
+
+      await act(async () => {
+        await result.current.atualizarEmSilencio();
+      });
+
+      expect(result.current.motoristas).toHaveLength(1);
+      expect(onError).not.toHaveBeenCalled();
+    });
+  });
+
   describe('rotas em aberto em outra loja', () => {
     const vinculos = [
       {

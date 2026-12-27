@@ -190,6 +190,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
     setMotoristaSelecionado,
     isLoading: isLoadingMotoristas,
     reload: recarregarMotoristas,
+    atualizarEmSilencio: atualizarMotoristas,
   } = useMotoristaSelection(handleError, dataRota);
 
   const routeOptimization = useRouteOptimization({
@@ -329,6 +330,9 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
     (_rotaId: string) => {
       setParadas([]);
       setMotoristaSelecionado('');
+      // A tela continua montada para a próxima rota: sem reler, o motorista
+      // que acabou de receber esta seguia com "0 rotas pendentes".
+      void atualizarMotoristas();
       setDataRota(localToday());
       resetOptimization();
       resetDistanciaReal();
@@ -338,6 +342,7 @@ export function useNovaEntrega(): UseNovaEntregaReturn {
       });
     },
     [
+      atualizarMotoristas,
       clearDraft,
       resetDistanciaReal,
       resetOptimization,

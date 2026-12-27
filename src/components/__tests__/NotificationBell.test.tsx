@@ -1,5 +1,6 @@
 import { render, fireEvent } from '@testing-library/react-native';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 
 import { defaultTheme } from '@/utils/styles';
 
@@ -138,5 +139,19 @@ describe('NotificationBell', () => {
     const icon = UNSAFE_getByType(Ionicons);
     expect(icon.props.color).toBe(defaultTheme.colors.white);
     expect(icon.props.name).toBe('notifications-outline');
+  });
+
+  // Com a fonte do sistema maior, "25" quebrava dentro do círculo de tamanho
+  // fixo e só o "2" aparecia.
+  it('o número fica numa linha, sem escala, e o selo alarga com ele', () => {
+    mockReturn = { ...defaultMock, naoLidas: 25 };
+    const { getByText } = render(<NotificationBell variant="mobile" />);
+
+    const numero = getByText('25');
+    expect(numero.props.numberOfLines).toBe(1);
+    expect(numero.props.allowFontScaling).toBe(false);
+    const selo = StyleSheet.flatten(numero.parent?.parent?.props.style);
+    expect(selo.minWidth).toBe(20);
+    expect(selo.width).toBeUndefined();
   });
 });

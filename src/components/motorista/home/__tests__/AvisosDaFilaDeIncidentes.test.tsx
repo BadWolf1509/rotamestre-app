@@ -88,7 +88,7 @@ describe('AvisosDaFilaDeIncidentes', () => {
     expect(getByText(/Portão fechado/)).toBeTruthy();
     expect(mockDescartes).toHaveBeenCalledWith('m1');
 
-    fireEvent.press(getByLabelText('Fechar alerta'));
+    fireEvent.press(getByLabelText('Entendi'));
     expect(mockDispensar).toHaveBeenCalledWith('m1');
   });
 });

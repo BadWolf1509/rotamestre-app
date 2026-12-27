@@ -4,12 +4,15 @@
  * Handles:
  * - Camera ref creation
  * - Initial camera position computation from paradas bounds
- * - fitBounds effect when paradas are loaded
+ * - fitBounds effect when paradas are loaded or the device is rotated
  */
 
 import { useRef, useEffect, useMemo, type RefObject } from 'react';
 
-import { useMapFitPadding } from '@/components/map/mobile/useMapFitPadding';
+import {
+  useMapFitPadding,
+  type AreaDoMapa,
+} from '@/components/map/mobile/useMapFitPadding';
 import { getBounds, toLngLat, zoomFromLongitudeDelta } from '@/lib/maplibre';
 import type { ParadaMapItem as Parada } from '@/types/parada-map';
 
@@ -82,9 +85,10 @@ function computeInitialRegion(paradasComCoord: Parada[]): MapRegion {
  */
 export function useMobileMapCamera(
   paradasComCoord: Parada[],
+  area?: AreaDoMapa | null,
 ): UseMobileMapCameraResult {
   const cameraRef = useRef<CameraRef>(null);
-  const fitPadding = useMapFitPadding();
+  const fitPadding = useMapFitPadding(area);
 
   // Identidade das paradas pelo conteúdo: realtime e refetch entregam um
   // array NOVO com as mesmas paradas, e re-enquadrar nisso devolvia o mapa à
@@ -94,14 +98,27 @@ export function useMobileMapCamera(
     .join('|');
   const paradasRef = useRef(paradasComCoord);
   paradasRef.current = paradasComCoord;
-  const chaveEnquadradaRef = useRef<string | null>(null);
+  // Girar o celular muda a LARGURA do mapa, e o nativo mantém centro e zoom:
+  // deitado, com muito menos altura, as paradas saíam da tela. A altura sozinha
+  // não conta: ela muda com painéis e avisos, sem o celular girar.
+  const largura = area?.largura ?? null;
+  const enquadradoRef = useRef<{
+    chave: string;
+    largura: number | null;
+  } | null>(null);
 
-  // Fit all paradas into view once loaded (e de novo só se elas mudarem)
+  // Fit all paradas into view once loaded (e de novo só se elas mudarem ou se
+  // o celular girar)
   useEffect(() => {
     const paradas = paradasRef.current;
-    if (chaveEnquadradaRef.current === chave) return undefined;
+    const anterior = enquadradoRef.current;
+    if (anterior?.chave === chave) {
+      // Primeira medida depois do enquadramento: só registra, não girou.
+      if (anterior.largura === null) anterior.largura = largura;
+      if (largura === null || anterior.largura === largura) return undefined;
+    }
     // A câmera é conferida quando o timer dispara, não agora: este efeito só
-    // roda de novo se as paradas mudarem.
+    // roda de novo se as paradas ou o tamanho do mapa mudarem.
     if (paradas.length > 1) {
       const bounds = getBounds(
         paradas.map((parada) => ({
@@ -112,7 +129,7 @@ export function useMobileMapCamera(
       if (!bounds) return undefined;
       const timer = setTimeout(() => {
         if (!cameraRef.current) return;
-        chaveEnquadradaRef.current = chave;
+        enquadradoRef.current = { chave, largura };
         cameraRef.current.fitBounds(
           [bounds.sw[0], bounds.sw[1], bounds.ne[0], bounds.ne[1]],
           {
@@ -125,7 +142,7 @@ export function useMobileMapCamera(
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [chave, fitPadding]);
+  }, [chave, fitPadding, largura]);
 
   const initialRegion = useMemo(
     () => computeInitialRegion(paradasComCoord),

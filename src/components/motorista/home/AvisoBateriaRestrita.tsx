@@ -23,6 +23,7 @@ export function AvisoBateriaRestrita() {
       onAction={() => {
         void aviso.abrirConfiguracoes();
       }}
+      closeLabel="Agora não"
       onClose={aviso.dispensar}
       testID="aviso-bateria-restrita"
     />

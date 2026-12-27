@@ -18,6 +18,8 @@ export interface UseMotoristaSelectionReturn {
   setMotoristaSelecionado: (id: string) => void;
   isLoading: boolean;
   reload: () => Promise<void>;
+  /** Relê a lista e as contagens sem esvaziar a tela (falha mantém a atual). */
+  atualizarEmSilencio: () => Promise<void>;
 }
 
 /**
@@ -37,113 +39,130 @@ export function useMotoristaSelection(
   // loja com carga lenta não deixa a resposta da anterior vencer).
   const requisicaoRef = useRef(0);
 
-  const loadMotoristas = useCallback(async () => {
-    const minha = ++requisicaoRef.current;
-    const vigente = () => minha === requisicaoRef.current;
+  const carregar = useCallback(
+    async (silencioso: boolean) => {
+      const minha = ++requisicaoRef.current;
+      const vigente = () => minha === requisicaoRef.current;
 
-    if (!unidadeAtiva) {
-      setMotoristas([]);
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      setMotoristas([]);
-      const ativos = await buscarMotoristasAtivosDaLoja(unidadeAtiva);
-      if (!vigente()) return;
-
-      const activeDrivers: MotoristaResumo[] = ativos.map(
-        ({ ultimo_login, telefone: _telefone, ...u }) => ({
-          ...u,
-          nuncaEntrou: ultimo_login === null,
-        }),
-      );
-      if (activeDrivers.length === 0) {
+      if (!unidadeAtiva) {
         setMotoristas([]);
+        setIsLoading(false);
         return;
       }
 
-      // A lista básica continua utilizável mesmo se o resumo de carga falhar.
-      setMotoristas(activeDrivers);
       try {
-        const driverIds = activeDrivers.map((driver) => driver.id);
-        const { data: activeRoutes, error: routesError } = await supabase
-          .from('rotas')
-          .select('id, motorista_id, status')
-          .eq('unidade_id', unidadeAtiva)
-          .in('motorista_id', driverIds)
-          .in('status', ['pendente', 'em_andamento']);
-
-        if (routesError) throw routesError;
-        if (!vigente()) return;
-
-        const routeRows = (activeRoutes || []) as Array<{
-          id: string;
-          motorista_id: string;
-          status: 'pendente' | 'em_andamento';
-        }>;
-        const routeIds = routeRows.map((route) => route.id);
-        let pendingStops: Array<{ rota_id: string }> = [];
-        if (routeIds.length > 0) {
-          const { data: stopsData, error: stopsError } = await supabase
-            .from('paradas')
-            .select('rota_id')
-            .in('rota_id', routeIds)
-            .eq('status', 'pendente')
-            .or('is_checkpoint.is.null,is_checkpoint.eq.true');
-          if (stopsError) throw stopsError;
-          pendingStops = (stopsData || []) as Array<{ rota_id: string }>;
+        if (!silencioso) {
+          setIsLoading(true);
+          setMotoristas([]);
         }
+        const ativos = await buscarMotoristasAtivosDaLoja(unidadeAtiva);
         if (!vigente()) return;
 
-        // Por `prev`: a contagem de outra loja pode ter chegado antes deste
-        // resumo, e os ids não mudam aqui (a consulta dela não roda de novo).
-        setMotoristas((prev) => {
-          const emOutraLoja = new Map(
-            prev.map((m) => [m.id, m.rotasEmOutraLoja] as const),
-          );
-          return activeDrivers.map((driver) => {
-            const driverRoutes = routeRows.filter(
-              (route) => route.motorista_id === driver.id,
-            );
-            const driverRouteIds = new Set(
-              driverRoutes.map((route) => route.id),
-            );
-            return {
-              ...driver,
-              rotasEmOutraLoja: emOutraLoja.get(driver.id),
-              rotaEmAndamento: driverRoutes.some(
-                (route) => route.status === 'em_andamento',
-              ),
-              rotasPendentes: driverRoutes.filter(
-                (route) => route.status === 'pendente',
-              ).length,
-              paradasPendentes: pendingStops.filter((stop) =>
-                driverRouteIds.has(stop.rota_id),
-              ).length,
-            };
-          });
-        });
-      } catch (workloadError) {
-        if (!vigente()) return;
-        logger.warn(
-          '[useMotoristaSelection] Resumo de carga indisponível',
-          workloadError,
+        const activeDrivers: MotoristaResumo[] = ativos.map(
+          ({ ultimo_login, telefone: _telefone, ...u }) => ({
+            ...u,
+            nuncaEntrou: ultimo_login === null,
+          }),
         );
+        if (activeDrivers.length === 0) {
+          setMotoristas([]);
+          return;
+        }
+
+        // A lista básica continua utilizável mesmo se o resumo de carga falhar.
+        // Em silêncio fica a atual até o resumo novo chegar: a básica zeraria as
+        // contagens na tela, inclusive a de outra loja, que não é relida aqui.
+        if (!silencioso) setMotoristas(activeDrivers);
+        try {
+          const driverIds = activeDrivers.map((driver) => driver.id);
+          const { data: activeRoutes, error: routesError } = await supabase
+            .from('rotas')
+            .select('id, motorista_id, status')
+            .eq('unidade_id', unidadeAtiva)
+            .in('motorista_id', driverIds)
+            .in('status', ['pendente', 'em_andamento']);
+
+          if (routesError) throw routesError;
+          if (!vigente()) return;
+
+          const routeRows = (activeRoutes || []) as Array<{
+            id: string;
+            motorista_id: string;
+            status: 'pendente' | 'em_andamento';
+          }>;
+          const routeIds = routeRows.map((route) => route.id);
+          let pendingStops: Array<{ rota_id: string }> = [];
+          if (routeIds.length > 0) {
+            const { data: stopsData, error: stopsError } = await supabase
+              .from('paradas')
+              .select('rota_id')
+              .in('rota_id', routeIds)
+              .eq('status', 'pendente')
+              .or('is_checkpoint.is.null,is_checkpoint.eq.true');
+            if (stopsError) throw stopsError;
+            pendingStops = (stopsData || []) as Array<{ rota_id: string }>;
+          }
+          if (!vigente()) return;
+
+          // Por `prev`: a contagem de outra loja pode ter chegado antes deste
+          // resumo, e os ids não mudam aqui (a consulta dela não roda de novo).
+          setMotoristas((prev) => {
+            const emOutraLoja = new Map(
+              prev.map((m) => [m.id, m.rotasEmOutraLoja] as const),
+            );
+            return activeDrivers.map((driver) => {
+              const driverRoutes = routeRows.filter(
+                (route) => route.motorista_id === driver.id,
+              );
+              const driverRouteIds = new Set(
+                driverRoutes.map((route) => route.id),
+              );
+              return {
+                ...driver,
+                rotasEmOutraLoja: emOutraLoja.get(driver.id),
+                rotaEmAndamento: driverRoutes.some(
+                  (route) => route.status === 'em_andamento',
+                ),
+                rotasPendentes: driverRoutes.filter(
+                  (route) => route.status === 'pendente',
+                ).length,
+                paradasPendentes: pendingStops.filter((stop) =>
+                  driverRouteIds.has(stop.rota_id),
+                ).length,
+              };
+            });
+          });
+        } catch (workloadError) {
+          if (!vigente()) return;
+          logger.warn(
+            '[useMotoristaSelection] Resumo de carga indisponível',
+            workloadError,
+          );
+        }
+      } catch (error) {
+        if (!vigente()) return;
+        if (silencioso) {
+          logger.warn(
+            '[useMotoristaSelection] Lista de motoristas não atualizada',
+            error,
+          );
+          return;
+        }
+        logger.error(
+          '[useMotoristaSelection] Erro ao carregar motoristas',
+          error,
+        );
+        onError?.('Não foi possível carregar os motoristas');
+      } finally {
+        // Só a carga mais recente encerra o carregamento.
+        if (vigente()) setIsLoading(false);
       }
-    } catch (error) {
-      if (!vigente()) return;
-      logger.error(
-        '[useMotoristaSelection] Erro ao carregar motoristas',
-        error,
-      );
-      onError?.('Não foi possível carregar os motoristas');
-    } finally {
-      // Só a carga mais recente encerra o carregamento.
-      if (vigente()) setIsLoading(false);
-    }
-  }, [onError, unidadeAtiva]);
+    },
+    [onError, unidadeAtiva],
+  );
+
+  const loadMotoristas = useCallback(() => carregar(false), [carregar]);
+  const atualizarEmSilencio = useCallback(() => carregar(true), [carregar]);
 
   useEffect(() => {
     setMotoristaSelecionado('');
@@ -203,5 +222,6 @@ export function useMotoristaSelection(
     setMotoristaSelecionado,
     isLoading,
     reload: loadMotoristas,
+    atualizarEmSilencio,
   };
 }

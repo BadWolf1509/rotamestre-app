@@ -8,6 +8,7 @@ import type {
   DescarteDeAcao,
   DestinoDaAcao,
 } from '@/lib/motorista/filaAcoesParada';
+import type { AvisoDeRastreamento } from '@/services/unifiedLocationTracking';
 
 export type RouteStatus =
   | 'no-route'
@@ -114,7 +115,8 @@ export interface RouteStatusContextData {
   /** Epoch (ms) da última carga bem-sucedida; null se nunca carregou. */
   atualizadoEm: number | null;
   refreshRoute: () => Promise<void>;
-  startRoute: () => Promise<void>;
+  /** Devolve o aviso do rastreamento, se houver, para a tela mostrar. */
+  startRoute: () => Promise<AvisoDeRastreamento | null>;
   /**
    * `'na_fila'`: sem rede, a ação ficou guardada no aparelho e sobe sozinha
    * (`src/lib/motorista/filaAcoesParada.ts`). `void` só para mocks antigos.

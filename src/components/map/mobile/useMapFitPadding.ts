@@ -15,6 +15,30 @@ import { useMemo } from 'react';
 
 import { useUnistyles } from '@/utils/styles';
 
+/** Área do mapa medida pelo layout (dp). */
+export interface AreaDoMapa {
+  largura: number;
+  altura: number;
+}
+
+/**
+ * Quanto do lado do mapa a folga pode ocupar. Deitado, o mapa do motorista
+ * fica com ~100 dp de altura, menos que a folga vertical inteira (136 dp): sem
+ * o teto não sobra área útil e o `fitBounds` nativo não acha zoom que sirva.
+ */
+const FRACAO_MAXIMA_DA_FOLGA = 0.5;
+
+function limitar(
+  antes: number,
+  depois: number,
+  lado: number | undefined,
+): [number, number] {
+  const total = antes + depois;
+  if (!lado || total <= lado * FRACAO_MAXIMA_DA_FOLGA) return [antes, depois];
+  const escala = (lado * FRACAO_MAXIMA_DA_FOLGA) / total;
+  return [Math.floor(antes * escala), Math.floor(depois * escala)];
+}
+
 export interface MapFitPadding {
   top: number;
   right: number;
@@ -22,7 +46,7 @@ export interface MapFitPadding {
   left: number;
 }
 
-export function useMapFitPadding(): MapFitPadding {
+export function useMapFitPadding(area?: AreaDoMapa | null): MapFitPadding {
   const { theme } = useUnistyles();
   // Memo pelos VALORES: o `theme` do Unistyles é um objeto novo a cada render
   // no aparelho, e um padding novo a cada render re-agendava o fitBounds de
@@ -31,17 +55,17 @@ export function useMapFitPadding(): MapFitPadding {
   const fab = theme.spacing['14'];
   const folga = theme.spacing['4'];
   const margem = theme.spacing['12'];
+  const largura = area?.largura;
+  const altura = area?.altura;
 
   return useMemo(() => {
     // O maior dos dois botoes define a largura da coluna.
     const larguraColuna = Math.max(toque, fab);
     // `fabContainer` encosta a coluna a `spacing[4]` da borda; a folga extra
     // impede que o marcador fique colado no botao.
-    return {
-      top: margem,
-      right: larguraColuna + folga * 2,
-      bottom: larguraColuna + folga * 2,
-      left: margem,
-    };
-  }, [toque, fab, folga, margem]);
+    const ladoDosBotoes = larguraColuna + folga * 2;
+    const [top, bottom] = limitar(margem, ladoDosBotoes, altura);
+    const [left, right] = limitar(margem, ladoDosBotoes, largura);
+    return { top, right, bottom, left };
+  }, [toque, fab, folga, margem, largura, altura]);
 }
