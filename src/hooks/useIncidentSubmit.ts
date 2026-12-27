@@ -72,8 +72,9 @@ export interface IncidentSubmitResult {
   error?: string;
   incidentId?: string;
   /**
-   * A foto foi escolhida mas o upload falhou nas tentativas: o incidente foi
-   * registrado SEM ela. Quem chama deve avisar o motorista.
+   * A foto foi escolhida mas se perdeu: o upload falhou nas tentativas ou, com
+   * `enfileirado`, a cópia no aparelho falhou. O incidente foi registrado (ou
+   * guardado) SEM ela. Quem chama deve avisar o motorista.
    */
   fotoPerdida?: boolean;
   /**
@@ -220,13 +221,19 @@ export function useIncidentSubmit(): UseIncidentSubmitReturn {
       const enfileirar = async (
         item: IncidenteNaFila,
       ): Promise<IncidentSubmitResult> => {
+        let fotoPerdida: boolean;
         try {
-          await enfileirarIncidente(item);
+          ({ fotoPerdida } = await enfileirarIncidente(item));
         } catch (erroFila) {
           logger.error('Falha ao guardar o incidente no aparelho', erroFila);
           throw new Error(MENSAGEM_NAO_GUARDOU);
         }
-        return { success: true, incidentId: incidenteId, enfileirado: true };
+        return {
+          success: true,
+          incidentId: incidenteId,
+          enfileirado: true,
+          fotoPerdida,
+        };
       };
 
       try {

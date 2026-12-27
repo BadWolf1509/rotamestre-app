@@ -79,7 +79,7 @@ describe('useIncidentSubmit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSemRede.mockResolvedValue(false);
-    mockEnfileirar.mockResolvedValue(undefined);
+    mockEnfileirar.mockResolvedValue({ fotoPerdida: false });
     mockSolicitarEnvio.mockResolvedValue({
       fotos: 0,
       acoes: 0,
@@ -131,6 +131,31 @@ describe('useIncidentSubmit', () => {
       // observada há segundos não impede de tentar
       expect(mockSemRede).toHaveBeenCalledWith({ ignorarQuedaObservada: true });
     });
+
+    it.each([true, false])(
+      'repassa se a foto se perdeu ao guardar no aparelho (%s)',
+      async (fotoPerdida) => {
+        mockSemRede.mockResolvedValue(true);
+        mockEnfileirar.mockResolvedValue({ fotoPerdida });
+        const { result } = renderHook(() => useIncidentSubmit());
+
+        let r: IncidentSubmitResult | undefined;
+        await act(async () => {
+          r = await result.current.submit({
+            category: 'accident',
+            description: 'Pneu furado',
+            photoUri: 'file://photo.jpg',
+            motoristaId: 'motorista-123',
+          });
+        });
+
+        expect(r).toMatchObject({
+          success: true,
+          enfileirado: true,
+          fotoPerdida,
+        });
+      },
+    );
 
     it('se nem guardar no aparelho der, o motorista sabe que o reporte NÃO ficou salvo', async () => {
       mockSemRede.mockResolvedValue(true);
