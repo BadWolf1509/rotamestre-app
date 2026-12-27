@@ -463,6 +463,27 @@ describe('IncidentReportWizard', () => {
           'O problema foi registrado e será analisado pela gestão.',
         ),
       ).toBeNull();
+      expect(screen.queryByText(/sem a foto/)).toBeNull();
+    });
+
+    it('guardado no aparelho sem a foto: avisa que ela não foi anexada e que o reporte será enviado', async () => {
+      mockSubmitIncident.mockResolvedValue({
+        success: true,
+        incidentId: 'inc-1',
+        enfileirado: true,
+        fotoPerdida: true,
+      });
+
+      await enviarReporte();
+
+      await waitFor(() => {
+        expect(screen.getByText('Reporte guardado')).toBeTruthy();
+      });
+      expect(
+        screen.getByText(
+          /mas sem a foto.*será enviado quando a conexão voltar/,
+        ),
+      ).toBeTruthy();
     });
   });
 });
