@@ -24,11 +24,17 @@ interface ScreenOptions {
   tabBarBadgeStyle?: { fontSize?: number; height?: number };
   tabBarLabel?: LabelFn | string;
   tabBarStyle?: { height?: number; paddingTop?: number };
+  sceneStyle?: { paddingLeft?: number; paddingRight?: number };
 }
 
 // Última screenOptions que o layout entregou à tab bar.
 const mockOpcoes: { atual?: ScreenOptions } = {};
 const mockJanela = { fontScale: 1 };
+const mockInsets = { top: 0, bottom: 24, left: 0, right: 0 };
+let mockParadas = [
+  { id: 'p1', status: 'pendente', is_checkpoint: true },
+  { id: 'p2', status: 'pendente', is_checkpoint: true },
+];
 // Opções de cada aba, pelo nome da tela.
 const mockOpcoesDaAba: Record<string, ScreenOptions> = {};
 
@@ -74,7 +80,7 @@ jest.mock('expo-router', () => {
 });
 
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 24, left: 0, right: 0 }),
+  useSafeAreaInsets: () => mockInsets,
 }));
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -97,10 +103,7 @@ jest.mock('@/context/DrawerMenuContext', () => ({
 
 jest.mock('@/context/RouteStatusContext', () => ({
   useRouteStatus: () => ({
-    paradas: [
-      { id: 'p1', status: 'pendente', is_checkpoint: true },
-      { id: 'p2', status: 'pendente', is_checkpoint: true },
-    ],
+    paradas: mockParadas,
   }),
 }));
 
@@ -152,5 +155,43 @@ describe('tab bar do motorista com a fonte do sistema em 2.0', () => {
     expect(paradas.tabBarBadgeStyle?.fontSize).toBeLessThanOrEqual(
       (paradas.tabBarBadgeStyle?.height ?? 0) - 4,
     );
+  });
+});
+
+// Ao iniciar, a parada atual vira `em_andamento`: contando só as pendentes, o
+// selo de uma rota de uma parada sumia (moto g15, 27/12/2026).
+describe('selo da aba Paradas com a rota em andamento', () => {
+  it.each([
+    ['atual + 1 pendente', ['em_andamento', 'pendente'], 2],
+    ['só a atual', ['concluida', 'em_andamento'], 1],
+    ['nada a fazer', ['concluida', 'pulada'], undefined],
+  ])('%s', (_nome, status, esperado) => {
+    mockParadas = [
+      { id: 'partida', status: 'pendente', is_checkpoint: false },
+      ...status.map((s, i) => ({
+        id: `p${i}`,
+        status: s,
+        is_checkpoint: true,
+      })),
+    ];
+    render(<TabLayout />);
+
+    expect(mockOpcoesDaAba.paradas.tabBarBadge).toBe(esperado);
+  });
+});
+
+// Deitado, a barra do Android fica na lateral e cobria o conteúdo das abas.
+describe('celular deitado', () => {
+  it.each([
+    [48, 0],
+    [0, 48],
+  ])('o conteúdo desconta a barra lateral (%s, %s)', (left, right) => {
+    Object.assign(mockInsets, { left, right });
+    render(<TabLayout />);
+
+    expect(mockOpcoes.atual?.sceneStyle).toMatchObject({
+      paddingLeft: left,
+      paddingRight: right,
+    });
   });
 });

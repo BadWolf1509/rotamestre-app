@@ -263,7 +263,7 @@ function MapaMotoristaContent() {
             style={[
               styles.filterChipText,
               statusFilter === 'pendente' && {
-                color: theme.colors.warningDark,
+                color: theme.colors.warningText,
               },
             ]}
           >

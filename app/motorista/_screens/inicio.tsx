@@ -299,8 +299,13 @@ function MotoristaInicioContent() {
 
     try {
       setIsStartingRoute(true);
-      await startRoute();
-      showSuccess('Rota Iniciada', 'Boa viagem! Dirija com segurança.');
+      const aviso = await startRoute();
+      const boaViagem = 'Boa viagem! Dirija com segurança.';
+      if (aviso) {
+        showWarning('Rota Iniciada', `${boaViagem}\n\n${aviso.mensagem}`);
+      } else {
+        showSuccess('Rota Iniciada', boaViagem);
+      }
     } catch (error: unknown) {
       showError(error);
     } finally {
@@ -579,6 +584,7 @@ function MotoristaInicioContent() {
             onAction={
               Platform.OS === 'web' ? undefined : abrirConfiguracoesDoApp
             }
+            closeLabel="Agora não"
             onClose={() => {
               // Dispensa é definitiva enquanto a tela viver — ver a ref
               // declarada junto ao estado de localização, acima.
