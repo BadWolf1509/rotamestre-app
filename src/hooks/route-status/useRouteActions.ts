@@ -27,7 +27,8 @@ import { semRedeConfirmada } from '@/lib/semRede';
 import { supabase } from '@/lib/supabase';
 import {
   stopBackgroundTracking,
-  requestAndStartTracking,
+  pedirEIniciarRastreamento,
+  type AvisoDeRastreamento,
 } from '@/services/unifiedLocationTracking';
 
 /** Quanto o Finalizar espera o envio da fila antes de recusar. */
@@ -97,68 +98,74 @@ export function useRouteActions({
   const motoristaId = userData?.id;
   const motoristaNome = userData?.nome;
 
-  // Inicia rota
-  const startRoute = useCallback(async () => {
-    if (!route || !motoristaId) return;
+  // Inicia rota. Devolve o aviso do rastreamento, se houver, para a tela
+  // mostrar junto com o "Rota Iniciada", num diálogo só.
+  const startRoute =
+    useCallback(async (): Promise<AvisoDeRastreamento | null> => {
+      if (!route || !motoristaId) return null;
 
-    // Validar se a rota está em status pendente
-    if (route.status !== 'pendente') {
-      logger.warn(
-        `[RouteStatus] startRoute Tentativa de iniciar rota com status '${route.status}' - ignorado`,
-      );
-      return;
-    }
+      // Validar se a rota está em status pendente
+      if (route.status !== 'pendente') {
+        logger.warn(
+          `[RouteStatus] startRoute Tentativa de iniciar rota com status '${route.status}' - ignorado`,
+        );
+        return null;
+      }
 
-    try {
-      // 1. Rota, partida e 1ª parada numa transação só, pela RPC (Migration
-      // 88). A tela pode estar velha (gestor cancelou, passou a outro
-      // motorista, motorista sem vínculo): a RPC confere e responde. Erro de
-      // rede chega em `error` e vai para a tela (iniciar não entra na fila
-      // offline).
-      const resultado = await iniciarRota(route.id);
+      try {
+        let aviso: AvisoDeRastreamento | null = null;
 
-      if (resultado === 'situacao_mudou' || resultado === 'sem_permissao') {
-        // O servidor respondeu e nada mudou: sem "Rota iniciada" e sem
-        // rastreamento (nem o contexto dele). A recarga traz o estado real;
-        // falhar nela não pode engolir o aviso.
-        try {
-          await loadActiveRoute();
-        } catch (erroRecarga) {
-          logger.warn(
-            '[RouteStatus] startRoute: falha ao recarregar a rota que mudou',
-            erroRecarga,
+        // 1. Rota, partida e 1ª parada numa transação só, pela RPC (Migration
+        // 88). A tela pode estar velha (gestor cancelou, passou a outro
+        // motorista, motorista sem vínculo): a RPC confere e responde. Erro de
+        // rede chega em `error` e vai para a tela (iniciar não entra na fila
+        // offline).
+        const resultado = await iniciarRota(route.id);
+
+        if (resultado === 'situacao_mudou' || resultado === 'sem_permissao') {
+          // O servidor respondeu e nada mudou: sem "Rota iniciada" e sem
+          // rastreamento (nem o contexto dele). A recarga traz o estado real;
+          // falhar nela não pode engolir o aviso.
+          try {
+            await loadActiveRoute();
+          } catch (erroRecarga) {
+            logger.warn(
+              '[RouteStatus] startRoute: falha ao recarregar a rota que mudou',
+              erroRecarga,
+            );
+          }
+          throw new Error(
+            'ROTA_NAO_PENDENTE: a rota não está mais pendente para este motorista',
           );
         }
-        throw new Error(
-          'ROTA_NAO_PENDENTE: a rota não está mais pendente para este motorista',
-        );
+
+        // `ja_iniciada`: resposta perdida, toque duplo ou outro aparelho — a
+        // rota já está em andamento com este motorista e a RPC completou o que
+        // faltava. Segue como iniciada. Nos dois casos o rastreamento parte do
+        // `iniciada_em` gravado pelo servidor (now() do banco), não do relógio
+        // do aparelho; sem conseguir relê-lo, usa a hora de agora.
+
+        // 2. Iniciar rastreamento de localização em background (apenas mobile)
+        if (Platform.OS !== 'web') {
+          const inicio =
+            (await lerInicioProprio(route.id, motoristaId)) ??
+            new Date().toISOString();
+          const rastreamento = await pedirEIniciarRastreamento({
+            rotaId: route.id,
+            motoristaId,
+            motoristaNome: motoristaNome || 'Motorista',
+            startedAt: inicio,
+          });
+          aviso = rastreamento.aviso;
+        }
+
+        await loadActiveRoute();
+        return aviso;
+      } catch (error) {
+        logger.error('[RouteStatus] Erro ao iniciar rota', error);
+        throw error;
       }
-
-      // `ja_iniciada`: resposta perdida, toque duplo ou outro aparelho — a
-      // rota já está em andamento com este motorista e a RPC completou o que
-      // faltava. Segue como iniciada. Nos dois casos o rastreamento parte do
-      // `iniciada_em` gravado pelo servidor (now() do banco), não do relógio
-      // do aparelho; sem conseguir relê-lo, usa a hora de agora.
-
-      // 2. Iniciar rastreamento de localização em background (apenas mobile)
-      if (Platform.OS !== 'web') {
-        const inicio =
-          (await lerInicioProprio(route.id, motoristaId)) ??
-          new Date().toISOString();
-        await requestAndStartTracking({
-          rotaId: route.id,
-          motoristaId,
-          motoristaNome: motoristaNome || 'Motorista',
-          startedAt: inicio,
-        });
-      }
-
-      await loadActiveRoute();
-    } catch (error) {
-      logger.error('[RouteStatus] Erro ao iniciar rota', error);
-      throw error;
-    }
-  }, [route, motoristaId, motoristaNome, loadActiveRoute]);
+    }, [route, motoristaId, motoristaNome, loadActiveRoute]);
 
   // Concluir e pular passam pela fila de ações de parada
   // (`src/lib/motorista/filaAcoesParada.ts`): sem rede — ou com a rede caindo

@@ -9,7 +9,10 @@
 
 import { useCallback, useMemo, type RefObject } from 'react';
 
-import { useMapFitPadding } from '@/components/map/mobile/useMapFitPadding';
+import {
+  useMapFitPadding,
+  type AreaDoMapa,
+} from '@/components/map/mobile/useMapFitPadding';
 import { useAlert } from '@/hooks/useAlert';
 import { getBounds } from '@/lib/maplibre';
 import { abrirNavegacao } from '@/lib/navigation';
@@ -31,9 +34,10 @@ export function useNavigationActions(
   paradasReais: Parada[],
   paradasComCoord: Parada[],
   cameraRef: RefObject<CameraRef | null>,
+  area?: AreaDoMapa | null,
 ): UseNavigationActionsResult {
   const { showWarning } = useAlert();
-  const fitPadding = useMapFitPadding();
+  const fitPadding = useMapFitPadding(area);
 
   const proximaParadaPendente = useMemo(
     () =>

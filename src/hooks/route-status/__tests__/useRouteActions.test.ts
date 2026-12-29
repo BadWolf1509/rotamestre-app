@@ -6,7 +6,7 @@ import { getErrorMessage } from '@/lib/errorMapping';
 import { logger } from '@/lib/logger';
 import { supabase } from '@/lib/supabase';
 import {
-  requestAndStartTracking,
+  pedirEIniciarRastreamento,
   stopBackgroundTracking,
 } from '@/services/unifiedLocationTracking';
 
@@ -148,6 +148,11 @@ beforeEach(() => {
   mockSelectMaybeSingle.mockResolvedValue({ data: null, error: null });
   // Default to web platform to avoid location tracking calls
   (Platform as any).OS = 'web';
+  jest.mocked(pedirEIniciarRastreamento).mockResolvedValue({
+    started: true,
+    hasBackgroundPermission: true,
+    aviso: null,
+  });
 });
 
 // ============================================================================
@@ -221,9 +226,9 @@ describe('startRoute', () => {
       userData: { id: 'user-1', nome: 'Carlos' },
     });
 
-    await expect(startRoute()).resolves.toBeUndefined();
+    await expect(startRoute()).resolves.toBeNull();
 
-    expect(requestAndStartTracking).toHaveBeenCalledWith(
+    expect(pedirEIniciarRastreamento).toHaveBeenCalledWith(
       expect.objectContaining({
         rotaId: 'route-1',
         motoristaId: 'user-1',
@@ -244,21 +249,21 @@ describe('startRoute', () => {
     });
     const { startRoute, loadActiveRoute } = setup({ paradas: [makeParada()] });
 
-    await expect(startRoute()).resolves.toBeUndefined();
+    await expect(startRoute()).resolves.toBeNull();
 
-    expect(requestAndStartTracking).toHaveBeenCalledWith(
+    expect(pedirEIniciarRastreamento).toHaveBeenCalledWith(
       expect.objectContaining({ startedAt: expect.any(String) }),
     );
     expect(loadActiveRoute).toHaveBeenCalledTimes(1);
   });
 
-  it('does not call requestAndStartTracking on web', async () => {
+  it('does not call pedirEIniciarRastreamento on web', async () => {
     (Platform as any).OS = 'web';
     const { startRoute, loadActiveRoute } = setup({ paradas: [makeParada()] });
 
     await startRoute();
 
-    expect(requestAndStartTracking).not.toHaveBeenCalled();
+    expect(pedirEIniciarRastreamento).not.toHaveBeenCalled();
     expect(loadActiveRoute).toHaveBeenCalled();
   });
 
@@ -280,13 +285,33 @@ describe('startRoute', () => {
     });
     const { startRoute, loadActiveRoute } = setup({ paradas: [makeParada()] });
 
-    await expect(startRoute()).resolves.toBeUndefined();
+    await expect(startRoute()).resolves.toBeNull();
 
-    expect(requestAndStartTracking).toHaveBeenCalledWith(
+    expect(pedirEIniciarRastreamento).toHaveBeenCalledWith(
       expect.objectContaining({ startedAt: '2026-10-26T12:00:00.000Z' }),
     );
     expect(loadActiveRoute).toHaveBeenCalledTimes(1);
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  // Dois diálogos juntos (o "Rota Iniciada" da tela e o do rastreamento)
+  // apareciam um sobre o outro: o aviso volta para a tela, que mostra um só.
+  it('devolve o aviso do rastreamento limitado para a tela mostrar', async () => {
+    (Platform as any).OS = 'android';
+    const aviso = {
+      titulo: 'Rastreamento Limitado',
+      mensagem: 'Sem permissão em segundo plano',
+      botao: 'Entendi',
+    };
+    jest.mocked(pedirEIniciarRastreamento).mockResolvedValueOnce({
+      started: true,
+      hasBackgroundPermission: false,
+      aviso,
+    });
+    const { startRoute, loadActiveRoute } = setup({ paradas: [makeParada()] });
+
+    await expect(startRoute()).resolves.toEqual(aviso);
+    expect(loadActiveRoute).toHaveBeenCalledTimes(1);
   });
 
   it('ja_iniciada com a releitura falhando: segue com a hora de agora', async () => {
@@ -298,9 +323,9 @@ describe('startRoute', () => {
     });
     const { startRoute } = setup({ paradas: [makeParada()] });
 
-    await expect(startRoute()).resolves.toBeUndefined();
+    await expect(startRoute()).resolves.toBeNull();
 
-    expect(requestAndStartTracking).toHaveBeenCalledWith(
+    expect(pedirEIniciarRastreamento).toHaveBeenCalledWith(
       expect.objectContaining({ startedAt: expect.any(String) }),
     );
   });
@@ -320,7 +345,7 @@ describe('startRoute', () => {
 
       expect(getErrorMessage(erro).code).toBe('ROUTE_NOT_PENDING');
       expect(loadActiveRoute).toHaveBeenCalledTimes(1);
-      expect(requestAndStartTracking).not.toHaveBeenCalled();
+      expect(pedirEIniciarRastreamento).not.toHaveBeenCalled();
       expect(mockUpdate).not.toHaveBeenCalled();
     },
   );
@@ -348,7 +373,7 @@ describe('startRoute', () => {
 
     expect(erro).toBeInstanceOf(Error);
     expect(String(erro.message)).toContain('iniciar_rota');
-    expect(requestAndStartTracking).not.toHaveBeenCalled();
+    expect(pedirEIniciarRastreamento).not.toHaveBeenCalled();
     expect(loadActiveRoute).not.toHaveBeenCalled();
   });
 
@@ -385,7 +410,7 @@ describe('startRoute', () => {
     expect(erro).toBe(erroDeRede);
     expect(getErrorMessage(erro).code).toBe('NETWORK_ERROR');
     expect(loadActiveRoute).not.toHaveBeenCalled();
-    expect(requestAndStartTracking).not.toHaveBeenCalled();
+    expect(pedirEIniciarRastreamento).not.toHaveBeenCalled();
   });
 });
 

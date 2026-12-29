@@ -347,7 +347,7 @@ export const styles = StyleSheet.create((theme: Theme) => ({
   botaoPularTexto: {
     flexShrink: 1,
     textAlign: 'center',
-    color: theme.colors.warningDark,
+    color: theme.colors.warningText,
     fontSize: theme.typography.fontSize.base,
     fontFamily: theme.typography.fontSansSemiBold,
   },

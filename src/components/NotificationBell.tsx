@@ -43,8 +43,17 @@ export function NotificationBell({
         }
       />
       {naoLidas > 0 && (
-        <View style={[styles.badge, { width: badgeSize, height: badgeSize }]}>
-          <Text style={[styles.badgeText, { fontSize: badgeSize * 0.6 }]}>
+        <View
+          style={[styles.badge, { minWidth: badgeSize, height: badgeSize }]}
+        >
+          {/* Altura fixa: com a fonte do sistema maior, "25" quebrava em duas
+              linhas e só o "2" aparecia. Sem escala (como o selo da aba
+              Paradas), numa linha, e o selo alarga com o número. */}
+          <Text
+            style={[styles.badgeText, { fontSize: badgeSize * 0.6 }]}
+            numberOfLines={1}
+            allowFontScaling={false}
+          >
             {naoLidas > 99 ? '99+' : naoLidas}
           </Text>
         </View>
@@ -75,7 +84,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     borderRadius: theme.borderRadius.md,
     justifyContent: 'center',
     alignItems: 'center',
-    minWidth: 18,
+    paddingHorizontal: 2,
     borderWidth: 2,
     borderColor: theme.colors.white,
   },

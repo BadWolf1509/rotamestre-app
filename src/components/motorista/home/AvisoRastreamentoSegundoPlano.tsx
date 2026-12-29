@@ -21,6 +21,7 @@ export function AvisoRastreamentoSegundoPlano() {
       onAction={() => {
         void rastreamentoSegundoPlano.ativar();
       }}
+      closeLabel="Agora não"
       onClose={rastreamentoSegundoPlano.dispensar}
       testID="aviso-rastreamento-segundo-plano"
     />

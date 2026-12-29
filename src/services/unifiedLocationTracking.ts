@@ -516,38 +516,72 @@ export async function garantirRastreamentoDaRota(
   }
 }
 
+/** O que o motorista precisa saber quando o rastreamento não saiu completo. */
+export interface AvisoDeRastreamento {
+  titulo: string;
+  mensagem: string;
+  botao: string;
+}
+
+interface ResultadoDoInicio {
+  started: boolean;
+  hasBackgroundPermission: boolean;
+}
+
+/**
+ * Solicita permissões e inicia o tracking, sem mostrar o aviso final: ele volta
+ * em `aviso`. É a versão de quem tem mensagem própria a dar em seguida (o
+ * início da rota) — dois diálogos ao mesmo tempo ficavam um sobre o outro.
+ */
+export async function pedirEIniciarRastreamento(
+  context: TrackingContext,
+): Promise<ResultadoDoInicio & { aviso: AvisoDeRastreamento | null }> {
+  // Solicitar permissões
+  const permissions = await requestLocationPermissions();
+
+  if (!permissions.foreground) {
+    return {
+      started: false,
+      hasBackgroundPermission: false,
+      aviso: {
+        titulo: 'Permissão Necessária',
+        mensagem:
+          'O RotaMestre precisa acessar sua localização para rastrear as entregas. Por favor, ative a localização nas configurações.',
+        botao: 'OK',
+      },
+    };
+  }
+
+  // Iniciar tracking
+  const started = await startBackgroundTracking(context);
+
+  return {
+    started,
+    hasBackgroundPermission: permissions.background,
+    aviso:
+      started && !permissions.background
+        ? {
+            titulo: 'Rastreamento Limitado',
+            mensagem:
+              'Sem permissão de localização em segundo plano, o gestor só poderá acompanhar sua rota enquanto o app estiver aberto.\n\nPara rastreamento contínuo, ative "Sempre" nas configurações de localização.',
+            botao: 'Entendi',
+          }
+        : null,
+  };
+}
+
 /**
  * Solicita permissões e inicia tracking com UI amigável
  * Mostra alertas explicativos para o usuário
  */
 export async function requestAndStartTracking(
   context: TrackingContext,
-): Promise<{ started: boolean; hasBackgroundPermission: boolean }> {
-  // Solicitar permissões
-  const permissions = await requestLocationPermissions();
-
-  if (!permissions.foreground) {
-    Alert.alert(
-      'Permissão Necessária',
-      'O RotaMestre precisa acessar sua localização para rastrear as entregas. Por favor, ative a localização nas configurações.',
-      [{ text: 'OK' }],
-    );
-    return { started: false, hasBackgroundPermission: false };
+): Promise<ResultadoDoInicio> {
+  const { aviso, ...resultado } = await pedirEIniciarRastreamento(context);
+  if (aviso) {
+    Alert.alert(aviso.titulo, aviso.mensagem, [{ text: aviso.botao }]);
   }
-
-  // Iniciar tracking
-  const started = await startBackgroundTracking(context);
-
-  if (started && !permissions.background) {
-    // Informar limitação
-    Alert.alert(
-      'Rastreamento Limitado',
-      'Sem permissão de localização em segundo plano, o gestor só poderá acompanhar sua rota enquanto o app estiver aberto.\n\nPara rastreamento contínuo, ative "Sempre" nas configurações de localização.',
-      [{ text: 'Entendi' }],
-    );
-  }
-
-  return { started, hasBackgroundPermission: permissions.background };
+  return resultado;
 }
 
 // Tipos já exportados no início do arquivo:

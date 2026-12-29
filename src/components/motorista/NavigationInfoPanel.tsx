@@ -266,7 +266,7 @@ export const NavigationInfoPanel = React.memo(function NavigationInfoPanel({
               <Ionicons
                 name="arrow-forward-circle-outline"
                 size={20}
-                color={theme.colors.warning}
+                color={theme.colors.warningText}
               />
               <Text
                 style={styles.skipButtonText}
@@ -501,7 +501,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   },
   skipButtonText: {
     flexShrink: 1,
-    color: theme.colors.warning,
+    color: theme.colors.warningText,
     fontFamily: theme.typography.fontSansSemiBold,
     fontSize: theme.typography.fontSize.sm,
   },
