@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NotificationBell } from '@/components/NotificationBell';
 import { useDrawerMenu } from '@/context/DrawerMenuContext';
 import { NavegacaoTelaCheiaContext } from '@/context/NavegacaoTelaCheiaContext';
+import { getParadasAFazer } from '@/context/route-status/calculations';
 import { useRouteStatus } from '@/context/RouteStatusContext';
 import { logger } from '@/lib/logger';
 import { useUnistyles } from '@/utils/styles';
@@ -48,11 +49,9 @@ export default function TabLayout() {
     }
   }, [insets]);
 
-  // Calcular paradas pendentes para badge
-  const paradasPendentes =
-    routeStatus?.paradas?.filter(
-      (p) => p.status === 'pendente' && p.is_checkpoint !== false,
-    ).length || 0;
+  // Selo da aba Paradas: a parada atual (em_andamento) também é a fazer. Só
+  // com as pendentes, o número sumia ao iniciar uma rota de uma parada.
+  const paradasAFazer = getParadasAFazer(routeStatus?.paradas ?? []).length;
 
   // Função para renderizar ícone com suporte a outline/filled
   const renderTabIcon = (
@@ -105,6 +104,14 @@ export default function TabLayout() {
       <Tabs
         screenOptions={{
           headerShown: !telaCheia,
+          // Celular deitado: a barra do sistema fica na lateral e, com o app de
+          // borda a borda, cobria o começo dos textos e o botão "Concluir". O
+          // cabeçalho e a barra de abas já descontam o inset; o conteúdo, não.
+          sceneStyle: {
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            backgroundColor: theme.colors.gray50,
+          },
           tabBarActiveTintColor: theme.colors.primary,
           tabBarInactiveTintColor: theme.colors.gray400,
           tabBarStyle: telaCheia
@@ -177,7 +184,7 @@ export default function TabLayout() {
             tabBarAccessibilityLabel: 'tab-paradas',
             tabBarIcon: ({ color, focused }) =>
               renderTabIcon('list', 'list-outline', color, focused),
-            tabBarBadge: paradasPendentes > 0 ? paradasPendentes : undefined,
+            tabBarBadge: paradasAFazer > 0 ? paradasAFazer : undefined,
             // O selo tem caixa fixa (18 dp): com a fonte do sistema em 2.0 o
             // dígito crescia e encobria o ícone. Sem escala, o dígito (xs)
             // continua cabendo na caixa. O rótulo é nosso e tem o teto 1.3.

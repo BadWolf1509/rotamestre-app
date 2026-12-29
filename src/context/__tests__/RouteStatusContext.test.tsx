@@ -225,6 +225,11 @@ jest.mock('@/services/unifiedLocationTracking', () => ({
   startBackgroundTracking: jest.fn(),
   stopBackgroundTracking: jest.fn(),
   requestAndStartTracking: jest.fn(),
+  pedirEIniciarRastreamento: jest.fn().mockResolvedValue({
+    started: true,
+    hasBackgroundPermission: true,
+    aviso: null,
+  }),
   garantirRastreamentoDaRota: jest.fn().mockResolvedValue('ativo'),
   getTrackingContext: jest.fn().mockResolvedValue(null),
   isBackgroundTrackingActive: jest.fn().mockResolvedValue(false),

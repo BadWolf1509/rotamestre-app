@@ -333,13 +333,13 @@ export const MainCardActive = memo(function MainCardActive({
               <Ionicons
                 name="arrow-forward-circle-outline"
                 size={20}
-                color={theme.colors.warningDark}
+                color={theme.colors.warningText}
               />
               <Text
                 maxFontSizeMultiplier={1.3}
                 style={[
                   styles.botaoAcaoParadaTexto,
-                  { color: theme.colors.warningDark },
+                  { color: theme.colors.warningText },
                 ]}
               >
                 Pular

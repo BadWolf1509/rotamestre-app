@@ -59,7 +59,7 @@ describe('AvisosDaFilaDeParadas', () => {
     );
     expect(getByTestId('aviso-envio-descartado')).toBeTruthy();
     expect(getByText(/removida ou a rota foi passada/)).toBeTruthy();
-    fireEvent.press(getByLabelText('Fechar alerta'));
+    fireEvent.press(getByLabelText('Entendi'));
     expect(dispensar).toHaveBeenCalled();
   });
 
@@ -137,7 +137,7 @@ describe('AvisosDaFilaDeParadas', () => {
       getByText(/Há 3 ações de outra conta guardadas neste aparelho/),
     ).toBeTruthy();
     expect(getByText(/sobem quando essa conta entrar/)).toBeTruthy();
-    fireEvent.press(getByLabelText('Fechar alerta'));
+    fireEvent.press(getByLabelText('Entendi'));
     expect(dispensar).toHaveBeenCalled();
   });
 

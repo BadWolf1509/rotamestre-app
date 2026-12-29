@@ -5,6 +5,18 @@
 import type { ParadaData, RouteData, RouteStatus, RotaQueryRow } from './types';
 
 /**
+ * Paradas que o motorista ainda tem a fazer: pendentes e a atual
+ * (`em_andamento`), sem os checkpoints de partida/chegada.
+ */
+export function getParadasAFazer(paradas: ParadaData[]): ParadaData[] {
+  return paradas.filter(
+    (p) =>
+      p.is_checkpoint !== false &&
+      (p.status === 'pendente' || p.status === 'em_andamento'),
+  );
+}
+
+/**
  * Determines UI status based on route + paradas state.
  * Priority logic (active > completed) is handled by loadActiveRoute query order.
  * This function only maps DB status → UI state.
@@ -21,12 +33,7 @@ export function getRouteStatus(
 
   // Rotas em andamento SEMPRE aparecem
   if (route.status === 'em_andamento') {
-    // Contar apenas paradas reais (excluindo checkpoints de partida/chegada)
-    const pendingStops = paradas.filter(
-      (p) =>
-        p.is_checkpoint !== false &&
-        (p.status === 'pendente' || p.status === 'em_andamento'),
-    );
+    const pendingStops = getParadasAFazer(paradas);
 
     if (pendingStops.length === 0) return 'ready-to-complete';
     if (pendingStops.length === 1) return 'last-stop';

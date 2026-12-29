@@ -62,6 +62,7 @@ export function AvisosDaFilaDeIncidentes({
               : 'Um reporte de problema não foi enviado'
           }
           message={mensagemDosDescartes(descartes)}
+          closeLabel="Entendi"
           onClose={() => {
             void dispensarDescartes();
           }}

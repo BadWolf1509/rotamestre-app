@@ -758,3 +758,19 @@ describe('useDashboardData — comKpis', () => {
     expect(contagensDeHoje()).toBe(0);
   });
 });
+
+describe('useDashboardData: km total', () => {
+  it('soma os km do período sem as rotas canceladas e não executadas', async () => {
+    mockTabelas.rotas = [
+      { ...rota('r1', hoje, 'concluida'), distancia_total: 10 },
+      { ...rota('r2', hoje, 'em_andamento'), distancia_total: 5 },
+      { ...rota('r3', hoje, 'pendente'), distancia_total: 2 },
+      { ...rota('r4', hoje, 'cancelada'), distancia_total: 30 },
+      { ...rota('r5', hoje, 'nao_executada'), distancia_total: 7 },
+    ];
+    const { result } = renderHook(() => useDashboardData({ periodo: SO_HOJE }));
+
+    await waitFor(() => expect(result.current.stats.total).toBe(5));
+    expect(result.current.stats.distanciaTotal).toBe(17);
+  });
+});

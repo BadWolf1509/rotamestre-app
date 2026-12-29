@@ -16,6 +16,7 @@ import {
   stopBackgroundTracking,
   isBackgroundTrackingActive,
   getTrackingContext,
+  pedirEIniciarRastreamento,
   requestAndStartTracking,
   garantirRastreamentoDaRota,
   POSICOES_ENTRE_CONFERENCIAS,
@@ -563,6 +564,30 @@ describe('unifiedLocationTracking', () => {
         'Rastreamento Limitado',
         expect.stringContaining('segundo plano'),
         [{ text: 'Entendi' }],
+      );
+    });
+
+    it('pedirEIniciarRastreamento devolve o aviso em vez de abrir o diálogo', async () => {
+      mockRequestBackgroundPermissions.mockResolvedValueOnce({
+        status: 'denied',
+      });
+      mockGetForegroundPermissions
+        .mockResolvedValueOnce({ status: 'granted' })
+        .mockResolvedValueOnce({ status: 'granted' });
+      mockGetBackgroundPermissions
+        .mockResolvedValueOnce({ status: 'undetermined' })
+        .mockResolvedValueOnce({ status: 'denied' });
+      mockHasStartedLocationUpdates.mockResolvedValueOnce(false);
+
+      const result = await pedirEIniciarRastreamento(mockContext);
+
+      expect(result.aviso).toEqual(
+        expect.objectContaining({ titulo: 'Rastreamento Limitado' }),
+      );
+      expect(Alert.alert).not.toHaveBeenCalledWith(
+        'Rastreamento Limitado',
+        expect.anything(),
+        expect.anything(),
       );
     });
 

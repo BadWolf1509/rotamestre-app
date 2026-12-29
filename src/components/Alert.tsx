@@ -40,6 +40,12 @@ export interface AlertProps {
   message: string;
   /** Show close button and call this on dismiss */
   onClose?: () => void;
+  /**
+   * Texto do botão de dispensar. Com ele, o "×" do canto direito dá lugar a um
+   * botão de texto à esquerda, sob a mensagem. Use em tela com botão flutuante
+   * no canto (Início do motorista): ele cobria o "×".
+   */
+  closeLabel?: string;
   /** Optional action button */
   actionLabel?: string;
   /** Callback for action button */
@@ -62,6 +68,7 @@ export function Alert({
   title,
   message,
   onClose,
+  closeLabel,
   actionLabel,
   onAction,
   style,
@@ -114,9 +121,19 @@ export function Alert({
             </Text>
           </TouchableOpacity>
         )}
+        {onClose && closeLabel && (
+          <TouchableOpacity
+            accessibilityLabel={closeLabel}
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.closeTextBtn}
+          >
+            <Text style={styles.closeText}>{closeLabel}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {onClose && (
+      {onClose && !closeLabel && (
         <TouchableOpacity
           accessibilityLabel="Fechar alerta"
           accessibilityRole="button"
@@ -162,6 +179,17 @@ const styles = StyleSheet.create((theme: Theme) => ({
   actionText: {
     fontFamily: theme.typography.fontSansSemiBold,
     fontSize: theme.typography.fontSize.sm,
+  },
+  closeTextBtn: {
+    alignSelf: 'flex-start',
+    marginTop: theme.spacing['1'],
+    paddingVertical: theme.spacing['2'],
+    paddingRight: theme.spacing['4'],
+  },
+  closeText: {
+    fontFamily: theme.typography.fontSansSemiBold,
+    fontSize: theme.typography.fontSize.sm,
+    color: theme.colors.gray600,
   },
   closeBtn: {
     padding: theme.spacing['1'],

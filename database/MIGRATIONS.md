@@ -4280,6 +4280,34 @@ recusar a exclusão do usuário.
 
 ---
 
+### ✅ Migration 97: "Km rodados" soma só as rotas concluídas
+
+**Arquivo:** `20261227183000_km_rodados_so_concluidas.sql` · **✅ aplicada em 27/12/2026** (pelo CLI, `db query --remote`; registrada em `schema_migrations` como `20261227183000`). Antes, o md5 do `prosrc` vivo era o do corpo da Migration 90. **Sonda medida:** 5/5 OK com o corpo na mesma execução (desfeita) e 5/5 OK depois, sem resíduo. Revisão de RLS: APPROVE. Não há ordem obrigatória com o app: assinatura e retorno são os mesmos.
+
+**Por quê.** Em Meu Desempenho, "Km rodados" somava também as rotas canceladas,
+não executadas e pendentes: o motorista demo aparecia com 37 km e nenhuma rota
+concluída (teste de 27/12/2026). O cabeçalho do Histórico usa a mesma soma.
+
+**O que faz.** `CREATE OR REPLACE` de `resumo_desempenho_motorista` com o corpo
+da Migration 90 e `FILTER (WHERE rv.st = 'concluida')` na soma dos km, a regra
+das Migrations 80, 89 e 90 para o gestor. Só `distancia_total` muda. Vale na
+hora também para o app já publicado.
+
+**Alternativas.** Corrigir na RPC (escolhida) × coluna nova ao lado (o app
+publicado seguiria errado) × somar no app (volta ao corte de 1.000 linhas que a
+Migration 55 resolveu).
+
+**Verificação.** Guarda estática
+`database/__tests__/migration97-km-rodados.test.ts`; sonda
+`database/sondas/20261227183000_sonda_migration97.sql` (5 casos, desfeita pelo
+RAISE). Num Postgres 16 local com esquema mínimo: 2 OK e 3 FALHOU sem a
+migration (37 km no caso do motorista demo), 5/5 OK com ela, e o rollback devolve
+o corpo da Migration 90 (mesmo md5). As sondas das Migrations 55 e 90 descrevem
+o estado anterior: depois desta, os casos delas que esperam km de rota não
+concluída (e o COMMENT da 90) saem FALHOU. É o esperado.
+
+---
+
 ### Acoplamento: frase do motorista indisponível (banco x app)
 
 A frase `Motorista indisponível para a unidade selecionada.` (P0001 de

@@ -79,6 +79,7 @@ export function AvisosDaFilaDeParadas() {
               ? `Há ${deOutraConta} ações de outra conta guardadas neste aparelho; elas sobem quando essa conta entrar.`
               : 'Há 1 ação de outra conta guardada neste aparelho; ela sobe quando essa conta entrar.'
           }
+          closeLabel="Entendi"
           onClose={() => dispensarAvisoOutraConta?.()}
           testID="aviso-acoes-outra-conta"
         />
@@ -104,6 +105,7 @@ export function AvisosDaFilaDeParadas() {
               : 'Um registro não foi enviado'
           }
           message={mensagemDosDescartes(descartes)}
+          closeLabel="Entendi"
           onClose={() => {
             void dispensarAvisosDeEnvio?.();
           }}

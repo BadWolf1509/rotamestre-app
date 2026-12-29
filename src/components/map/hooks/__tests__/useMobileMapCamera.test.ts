@@ -98,6 +98,8 @@ describe('useMobileMapCamera', () => {
       },
     ];
     type Paradas = Parameters<typeof useMobileMapCamera>[0];
+    type Area = { largura: number; altura: number };
+    type Props = { paradas: Paradas; area?: Area };
 
     afterEach(() => jest.useRealTimers());
 
@@ -106,8 +108,9 @@ describe('useMobileMapCamera', () => {
       jest.useFakeTimers();
       const fitBounds = jest.fn();
       const view = renderHook(
-        ({ paradas }: { paradas: Paradas }) => useMobileMapCamera(paradas),
-        { initialProps: { paradas: [] as Paradas } },
+        ({ paradas, area }: { paradas: Paradas; area?: Area }) =>
+          useMobileMapCamera(paradas, area),
+        { initialProps: { paradas: [] as Paradas } as Props },
       );
       // @ts-expect-error - ref do hook preenchida como o <Camera> faria
       view.result.current.cameraRef.current = { fitBounds };
@@ -145,6 +148,38 @@ describe('useMobileMapCamera', () => {
       });
 
       expect(fitBounds).toHaveBeenCalledTimes(2);
+    });
+
+    const passar = () =>
+      act(() => {
+        jest.advanceTimersByTime(600);
+      });
+
+    // Girar mantinha centro e zoom do nativo, e a parada saía da tela.
+    it('girar o celular re-enquadra, com folga que cabe no mapa baixo', () => {
+      const { fitBounds, rerender } = montar();
+      const paradas = duas() as Paradas;
+      rerender({ paradas, area: { largura: 380, altura: 560 } });
+      passar();
+      expect(fitBounds).toHaveBeenCalledTimes(1);
+
+      rerender({ paradas, area: { largura: 800, altura: 100 } });
+      passar();
+
+      expect(fitBounds).toHaveBeenCalledTimes(2);
+      const { padding } = fitBounds.mock.calls[1][1];
+      expect(padding.top + padding.bottom).toBeLessThanOrEqual(50);
+    });
+
+    it('mudar só a altura (painel, aviso) não re-enquadra', () => {
+      const { fitBounds, rerender } = montar();
+      const paradas = duas() as Paradas;
+      rerender({ paradas, area: { largura: 380, altura: 560 } });
+      passar();
+      rerender({ paradas, area: { largura: 380, altura: 400 } });
+      passar();
+
+      expect(fitBounds).toHaveBeenCalledTimes(1);
     });
   });
 });
