@@ -14,6 +14,8 @@ import { join } from 'path';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
+import { avisoAberturaHtml, recuperarAbertura } from './recuperar-abertura.js';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -21,6 +23,9 @@ const projectRoot = join(__dirname, '..', '..');
 const indexPath = join(projectRoot, 'dist', 'index.html');
 
 const headTags = `
+    <!-- Recuperação da abertura: precisa vir antes do bundle -->
+    <script>(${recuperarAbertura.toString()})();</script>
+
     <!-- SEO Básico -->
     <meta name="description" content="Sistema completo de gestão de rotas de entrega com rastreamento em tempo real. Otimize logística, acompanhe motoristas e melhore a eficiência operacional da sua empresa." />
     <meta name="keywords" content="gestão de entregas, rastreamento de rotas, logística, rastreamento em tempo real, sistema de entregas, gestão de motoristas, otimização de rotas, roteirização, delivery management" />
@@ -106,7 +111,7 @@ const bodyStartTags = `
     </style>
 `;
 
-const bodyEndTags = `
+const bodyEndTags = `${avisoAberturaHtml}
     <!-- Container para Toasts - renderizado por último para ficar acima de tudo -->
     <div id="toast-root"></div>
 
@@ -137,13 +142,14 @@ function injectMetaTags() {
     );
 
     // Injetar meta tags antes do </head>
-    html = html.replace('</head>', `${headTags}\n  </head>`);
+    // Função no replace: o texto injetado não pode ter `$` interpretado
+    html = html.replace('</head>', () => `${headTags}\n  </head>`);
 
     // Injetar z-index fix e toast style após <body> (antes do conteúdo)
     html = html.replace(/<body[^>]*>/, (match) => `${match}\n${bodyStartTags}`);
 
     // Injetar toast-root div antes do </body>
-    html = html.replace('</body>', `${bodyEndTags}\n  </body>`);
+    html = html.replace('</body>', () => `${bodyEndTags}\n  </body>`);
 
     // Salvar
     writeFileSync(indexPath, html, 'utf8');
