@@ -14,7 +14,7 @@ import { renderHook } from '@testing-library/react-native';
 
 const tokens = () => ({
   components: { minTouchTarget: 44 },
-  spacing: { '4': 16, '12': 48, '14': 56 },
+  spacing: { '3': 12, '4': 16, '12': 48, '14': 56 },
 });
 
 // Como no aparelho: objeto novo a cada chamada, mesmos valores.
@@ -42,5 +42,16 @@ describe('useMapFitPadding', () => {
       bottom: 56 + 16 * 2,
       left: 48,
     });
+  });
+
+  // Mapa do motorista com o celular deitado: os botões ficam em linha.
+  it('no mapa baixo guarda o corpo do pino em cima e a linha de botões à direita', () => {
+    const { result } = renderHook(() =>
+      useMapFitPadding({ largura: 750, altura: 180 }),
+    );
+    const { top, right, bottom } = result.current;
+    expect(top).toBe(48);
+    expect(top + bottom).toBeLessThanOrEqual(90);
+    expect(right).toBe(44 * 2 + 56 + 12 * 2 + 16 * 2);
   });
 });

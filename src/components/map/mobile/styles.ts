@@ -10,9 +10,11 @@ import { withOpacity } from '@/utils/color';
 import { StyleSheet, type Theme } from '@/utils/styles';
 
 export const mapMobileStyles = StyleSheet.create((theme: Theme) => ({
+  // Sem minHeight: com o celular deitado o espaço é bem menor que 300 dp, o mapa
+  // passava por baixo da barra de abas e o enquadramento centrava as paradas na
+  // parte escondida (moto g15, 29/12/2026).
   container: {
     flex: 1,
-    minHeight: 300,
     borderRadius: theme.borderRadius.lg,
     overflow: 'hidden',
     backgroundColor: theme.colors.disabled,
@@ -266,6 +268,12 @@ export const mapMobileStyles = StyleSheet.create((theme: Theme) => ({
     bottom: theme.spacing['5'],
     right: theme.spacing['4'],
     gap: theme.spacing['3'],
+  },
+  // Mapa baixo (celular deitado): a coluna não cabe na altura.
+  fabContainerEmLinha: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    bottom: theme.spacing['2'],
   },
   fabPrimary: {
     width: theme.spacing['14'],

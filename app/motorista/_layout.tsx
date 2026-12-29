@@ -10,6 +10,7 @@ import { RouteStatusProvider } from '@/context/RouteStatusContext';
 import { useLembreteDiario } from '@/hooks/motorista/useLembreteDiario';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useTelaDeitada } from '@/hooks/useTelaDeitada';
 import { useUnistyles } from '@/utils/styles';
 
 /**
@@ -88,6 +89,8 @@ function MobileNavigation() {
   const { theme } = useUnistyles();
   const { openDrawer: _openDrawer } = useDrawerMenu();
   const router = useRouter();
+  // Só nas telas daqui: as abas e o perfil descontam a barra nos layouts deles.
+  const { conteudoSemBarraLateral } = useTelaDeitada();
 
   // Helper para voltar com fallback para home do motorista
   const handleGoBack = () => {
@@ -136,6 +139,7 @@ function MobileNavigation() {
         options={{
           title: 'Resumo da Rota',
           headerLeft: () => renderBackButton(),
+          contentStyle: conteudoSemBarraLateral,
         }}
       />
 
@@ -151,6 +155,7 @@ function MobileNavigation() {
         options={{
           title: 'SOS / Emergência',
           headerLeft: () => renderBackButton(),
+          contentStyle: conteudoSemBarraLateral,
         }}
       />
 
@@ -159,6 +164,7 @@ function MobileNavigation() {
         options={{
           title: 'Meu Desempenho',
           headerLeft: () => renderBackButton(),
+          contentStyle: conteudoSemBarraLateral,
         }}
       />
 
@@ -167,6 +173,7 @@ function MobileNavigation() {
         options={{
           title: 'Ajuda',
           headerLeft: () => renderBackButton(),
+          contentStyle: conteudoSemBarraLateral,
         }}
       />
 

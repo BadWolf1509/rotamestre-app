@@ -12,11 +12,13 @@ import { useRouteStatus, type ParadaData } from '@/context/RouteStatusContext';
 import { Text } from '@/design-system';
 import { useAcoesDaParada } from '@/hooks/motorista/useAcoesDaParada';
 import { useAlert } from '@/hooks/useAlert';
+import { useTelaDeitada } from '@/hooks/useTelaDeitada';
 import { agruparPorLocal } from '@/lib/motorista/visitaNoLocal';
 import { StyleSheet, useUnistyles, type Theme } from '@/utils/styles';
 
 function MapaMotoristaContent() {
   const { theme } = useUnistyles();
+  const { deitada } = useTelaDeitada();
   const { showWarning, showSuccess, showError, AlertDialog } = useAlert();
 
   // Usar contexto como fonte única de dados (com realtime automático)
@@ -214,19 +216,21 @@ function MapaMotoristaContent() {
 
   return (
     <View style={styles.container}>
-      {/* Header Info */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>{route?.unidade_nome}</Text>
-        <Text style={styles.headerSubtitle}>
-          {
-            paradas.filter(
-              (p) => p.status === 'concluida' && p.is_checkpoint !== false,
-            ).length
-          }{' '}
-          de {paradas.filter((p) => p.is_checkpoint !== false).length} paradas
-          concluídas
-        </Text>
-      </View>
+      {/* Header Info. Deitado, a altura é do mapa: sem ele sobravam ~100 dp. */}
+      {!deitada && (
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>{route?.unidade_nome}</Text>
+          <Text style={styles.headerSubtitle}>
+            {
+              paradas.filter(
+                (p) => p.status === 'concluida' && p.is_checkpoint !== false,
+              ).length
+            }{' '}
+            de {paradas.filter((p) => p.is_checkpoint !== false).length} paradas
+            concluídas
+          </Text>
+        </View>
+      )}
 
       {/* Filtros de status */}
       <View style={styles.filterContainer}>
