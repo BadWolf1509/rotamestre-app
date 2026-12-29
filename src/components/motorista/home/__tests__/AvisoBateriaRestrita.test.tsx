@@ -6,12 +6,14 @@ import { AvisoBateriaRestrita } from '../AvisoBateriaRestrita';
 jest.mock('@/components/Alert', () => ({
   Alert: ({
     title,
+    message,
     actionLabel,
     onAction,
     onClose,
     testID,
   }: {
     title?: string;
+    message: string;
     actionLabel?: string;
     onAction?: () => void;
     onClose?: () => void;
@@ -21,6 +23,7 @@ jest.mock('@/components/Alert', () => ({
     return (
       <View testID={testID}>
         <Text>{title}</Text>
+        <Text>{message}</Text>
         <Pressable onPress={onAction}>
           <Text>{actionLabel}</Text>
         </Pressable>
@@ -44,9 +47,11 @@ const mockAviso = {
   abrirConfiguracoes: jest.fn(),
   dispensar: jest.fn(),
 };
-const mockUseBateriaRestrita = jest.fn((_: { ativa: boolean }) => mockAviso);
+const mockUseBateriaRestrita = jest.fn(
+  (_: { rotaEmAndamento: boolean }) => mockAviso,
+);
 jest.mock('@/hooks/motorista/useBateriaRestrita', () => ({
-  useBateriaRestrita: (opcoes: { ativa: boolean }) =>
+  useBateriaRestrita: (opcoes: { rotaEmAndamento: boolean }) =>
     mockUseBateriaRestrita(opcoes),
 }));
 
@@ -57,18 +62,28 @@ describe('AvisoBateriaRestrita', () => {
     mockAviso.avisoVisivel = true;
   });
 
-  it('só confere com a rota em andamento', () => {
-    render(<AvisoBateriaRestrita />);
-    expect(mockUseBateriaRestrita).toHaveBeenLastCalledWith({ ativa: true });
-
-    mockStatusRota = 'pendente';
-    render(<AvisoBateriaRestrita />);
-    expect(mockUseBateriaRestrita).toHaveBeenLastCalledWith({ ativa: false });
-
-    mockStatusRota = undefined;
-    render(<AvisoBateriaRestrita />);
-    expect(mockUseBateriaRestrita).toHaveBeenLastCalledWith({ ativa: false });
+  it('com a rota em andamento, fala do acompanhamento', () => {
+    const { getByText } = render(<AvisoBateriaRestrita />);
+    expect(mockUseBateriaRestrita).toHaveBeenLastCalledWith({
+      rotaEmAndamento: true,
+    });
+    expect(getByText(/o acompanhamento vai parar/)).toBeTruthy();
+    expect(getByText(/corta a localização e as notificações/)).toBeTruthy();
   });
+
+  it.each([['pendente'], [undefined]])(
+    'com a rota %s, fala dos avisos de rota nova e dos lembretes',
+    (status) => {
+      mockStatusRota = status;
+      const { getByText, queryByText } = render(<AvisoBateriaRestrita />);
+      expect(mockUseBateriaRestrita).toHaveBeenLastCalledWith({
+        rotaEmAndamento: false,
+      });
+      expect(getByText(/você pode não receber avisos/)).toBeTruthy();
+      expect(getByText(/avisos de rota nova e os lembretes/)).toBeTruthy();
+      expect(queryByText(/acompanhamento/)).toBeNull();
+    },
+  );
 
   it('não aparece sem restrição', () => {
     mockAviso.avisoVisivel = false;
