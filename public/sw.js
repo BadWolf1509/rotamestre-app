@@ -7,6 +7,7 @@
  * - API (Supabase): Network First com fallback offline
  * - Estilo do mapa (OpenFreeMap): Network First (só JSON, nunca cacheia HTML)
  * - Tiles de mapa (OpenFreeMap): Cache First (ignora/não grava HTML)
+ * - Bundle (/_expo/static/): Cache First, com o download conferido até o fim
  * - Fontes: Cache First (imutáveis)
  * - Fallback offline para requests que falham
  */
@@ -64,6 +65,8 @@ self.addEventListener('fetch', (event) => {
   // Estratégia por tipo de recurso
   if (isNavigationRequest(request)) {
     event.respondWith(networkFirstWithOfflineFallback(request));
+  } else if (isBundle(url)) {
+    event.respondWith(cacheFirstBundle(event));
   } else if (isStaticAsset(url)) {
     event.respondWith(cacheFirst(request));
   } else if (isMapStyle(url)) {
@@ -84,6 +87,13 @@ self.addEventListener('fetch', (event) => {
 
 function isNavigationRequest(request) {
   return request.mode === 'navigate';
+}
+
+function isBundle(url) {
+  return (
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/_expo/static/')
+  );
 }
 
 function isStaticAsset(url) {
@@ -199,6 +209,50 @@ async function cacheFirst(request) {
   } catch {
     // Se offline e não tiver cache, retorna erro genérico
     return new Response('Offline', { status: 503 });
+  }
+}
+
+/**
+ * Cache First para o bundle, conferindo o download até o fim.
+ *
+ * O `fetch` resolve quando chegam os cabeçalhos: se a conexão cai no meio do
+ * corpo, a página recebe um 200 cortado, o script não roda e a tela fica em
+ * branco. Aqui o corpo é lido inteiro antes de responder, e o corte vira nova
+ * tentativa em vez de tela em branco.
+ */
+const ESPERAS_BUNDLE_MS = [500, 1500];
+
+async function cacheFirstBundle(event) {
+  const { request } = event;
+  const cached = await caches.match(request);
+  if (cached) return cached;
+
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      const response = await fetch(request);
+      if (!response.ok) return response;
+
+      const paraCache = response.clone();
+      // Rejeita se o corpo vier cortado
+      await response.clone().arrayBuffer();
+
+      // Falha de gravação (disco cheio) não impede de abrir o app
+      event.waitUntil(
+        caches
+          .open(CACHE_NAME)
+          .then((cache) => cache.put(request, paraCache))
+          .catch(() => {})
+      );
+      return response;
+    } catch {
+      if (tentativa >= ESPERAS_BUNDLE_MS.length) {
+        // Erro de rede: dispara o `error` do <script>, tratado no index.html
+        return Response.error();
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, ESPERAS_BUNDLE_MS[tentativa])
+      );
+    }
   }
 }
 

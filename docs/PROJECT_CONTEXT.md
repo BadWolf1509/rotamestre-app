@@ -297,6 +297,14 @@ estatísticas"` — o corte é a dica de rolagem. Já foi reportado como defeito
 
 **Infra e distribuição**
 
+- **Tela em branco no site = bundle que não terminou de baixar.** O
+  `index-*.js` tem 7 MB e muda de nome a cada publicação. Com o Service Worker, a
+  conexão cortada no meio do corpo aparece como **status 200 + `net::ERR_ABORTED`
+  (canceled), console vazio**, que parece cancelamento e não queda de rede; sem ele,
+  é `ERR_CONTENT_LENGTH_MISMATCH`. Visto em 29/12/2026 no Chrome, cerca de 1 min; o
+  que cortou a conexão não foi identificado. O `sw.js` (`cacheFirstBundle`) agora lê
+  o corpo inteiro e tenta 3 vezes, e `tools/scripts/recuperar-abertura.js` recarrega
+  até 2 vezes e depois mostra um aviso com botão.
 - **Distâncias em dev web não conferem com produção.** O CORS do OSRM
   self-hosted bloqueia `localhost`, então o dev web cai no demo público (cadeia
   em `../CLAUDE.md`). Antes do fallback, o otimizador caía no
