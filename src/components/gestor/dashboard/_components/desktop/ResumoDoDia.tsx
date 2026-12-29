@@ -12,6 +12,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { RouteStatusType } from '@/constants/statusConfig';
 import { formatarDecimal } from '@/lib/formatNumber';
+import { rotaQueConta } from '@/lib/gestor/rotaQueConta';
 import { plural } from '@/lib/plural';
 import { StyleSheet, type Theme } from '@/utils/styles';
 
@@ -51,11 +52,9 @@ function fraseDoResumo(rotas: RotaResumo[], textoSemRotas: string): string {
   }
   if (partes.length === 0) partes.push(plural(rotas.length, 'rota', 'rotas'));
 
-  // Rota cancelada ou não executada não vai mais ser feita: suas paradas
-  // saem do total e do feito (senão o dia parece atrasado para sempre).
-  const rotasDoDia = rotas.filter(
-    (r) => r.status !== 'cancelada' && r.status !== 'nao_executada',
-  );
+  // Cancelada e não executada saem do total e do feito (senão o dia parece
+  // atrasado para sempre).
+  const rotasDoDia = rotas.filter(rotaQueConta);
   const total = rotasDoDia.reduce((soma, r) => soma + r.total_paradas, 0);
   const feitas = rotasDoDia.reduce((soma, r) => soma + r.paradas_concluidas, 0);
   const km = rotasDoDia.reduce((soma, r) => soma + r.distancia_total, 0);

@@ -7,6 +7,7 @@ import { getTodayISO, parseLocalDate, toLocalISODate } from '@/lib/dateUtils';
 import { nomeMotoristaDaRota } from '@/lib/gestor/consultaRotas';
 import { dadosDeTesteDoInicio } from '@/lib/gestor/dadosDeTeste';
 import { buscarNomesForaDaLoja } from '@/lib/gestor/nomesMotoristasForaDaLoja';
+import { rotaQueConta } from '@/lib/gestor/rotaQueConta';
 import { logger } from '@/lib/logger';
 import { resolverPeriodo, type IntervaloDatas } from '@/lib/periodo';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
@@ -803,7 +804,9 @@ export function useDashboardData(
       total: rotas.length,
       emAndamento: rotas.filter((r) => r.status === 'em_andamento').length,
       concluidas: rotas.filter((r) => r.status === 'concluida').length,
-      distanciaTotal: rotas.reduce((sum, r) => sum + r.distancia_total, 0),
+      distanciaTotal: rotas
+        .filter(rotaQueConta)
+        .reduce((sum, r) => sum + r.distancia_total, 0),
       incidentesAbertos,
     }),
     [rotas, incidentesAbertos],
