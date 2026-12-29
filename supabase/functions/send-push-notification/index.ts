@@ -97,7 +97,9 @@ const PUSH_NOTIFICATION_TYPES = [
 const NOTIFICATION_PRIORITY: Record<string, 'high' | 'normal'> = {
   // Atribuição e lembretes
   nova_rota_atribuida: 'high',
-  lembrete_rota_pendente: 'normal',
+  // 'high' de propósito: com 'normal' o Android em repouso (Doze) pode segurar
+  // o aviso, e o das 16:00 só serve se chegar na hora.
+  lembrete_rota_pendente: 'high',
   lembrete_rota_urgente: 'high',
 
   // Execução da rota

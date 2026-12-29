@@ -29,6 +29,7 @@ export interface ResumoDesempenho {
   totalRotas: number;
   rotasConcluidas: number;
   rotasCanceladas: number;
+  /** Km das rotas concluídas do período (Migration 97), como o gestor vê. */
   distanciaTotal: number;
   totalParadas: number;
   paradasConcluidas: number;
