@@ -46,4 +46,42 @@ test.describe('Smoke Tests', () => {
       timeout: 15000,
     });
   });
+
+  // Conexão cortada no download do bundle: nada do app roda, e sem o script do
+  // index.html (tools/scripts/recuperar-abertura.js) a tela fica em branco.
+  test('recarrega sozinho quando o download do app é cortado', async ({
+    page,
+  }) => {
+    let cortes = 1;
+    await page.route('**/_expo/static/js/web/index-*.js', (rota) =>
+      cortes-- > 0 ? rota.abort('connectionreset') : rota.continue()
+    );
+
+    await page.goto(e2eUrl('/auth/login'), { timeout: 30000 });
+
+    await expect(page.getByTestId('auth-login-submit').first()).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.locator('#aviso-abertura')).toBeHidden();
+  });
+
+  test('mostra aviso com botão quando o download do app segue falhando', async ({
+    page,
+  }) => {
+    let falhar = true;
+    await page.route('**/_expo/static/js/web/index-*.js', (rota) =>
+      falhar ? rota.abort('connectionreset') : rota.continue()
+    );
+
+    await page.goto(e2eUrl('/auth/login'), { timeout: 30000 });
+    await expect(
+      page.getByText('Não foi possível abrir o Rota Mestre')
+    ).toBeVisible({ timeout: 15000 });
+
+    falhar = false;
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(page.getByTestId('auth-login-submit').first()).toBeVisible({
+      timeout: 15000,
+    });
+  });
 });
