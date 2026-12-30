@@ -16,7 +16,10 @@ import { ParadaCallout } from '@/components/map/mobile/markers/ParadaCallout';
 import { ParadaMarker } from '@/components/map/mobile/markers/ParadaMarker';
 import { mapMobileStyles as styles } from '@/components/map/mobile/styles';
 import { useBalaoSobreposto } from '@/components/map/mobile/useBalaoSobreposto';
-import type { AreaDoMapa } from '@/components/map/mobile/useMapFitPadding';
+import {
+  mapaBaixo,
+  type AreaDoMapa,
+} from '@/components/map/mobile/useMapFitPadding';
 import { PinoDaUnidade } from '@/components/map/PinoDaUnidade';
 import {
   pontoQueContem,
@@ -367,6 +370,7 @@ export function MapaMobile({
         isLocating={isLocating}
         proximaParadaPendente={proximaParadaPendente}
         onNavigate={handleNavigate}
+        emLinha={mapaBaixo(areaDoMapa)}
       />
       {AlertDialog}
     </View>

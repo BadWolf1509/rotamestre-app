@@ -1,7 +1,7 @@
 {
   "name": "rotamestre-app",
-  "version": "1.17.0",
-  "androidVersionCode": 3062,
+  "version": "1.18.0",
+  "androidVersionCode": 3063,
   "main": "index.ts",
   "scripts": {
     "prepare": "husky",

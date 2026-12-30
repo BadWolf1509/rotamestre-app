@@ -2,11 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
 
+import { useTelaDeitada } from '@/hooks/useTelaDeitada';
 import { useUnistyles } from '@/utils/styles';
 
 export default function PerfilLayout() {
   const { theme } = useUnistyles();
   const router = useRouter();
+  const { conteudoSemBarraLateral } = useTelaDeitada();
 
   // Helper para voltar com fallback para home do motorista
   const handleGoBack = () => {
@@ -39,6 +41,7 @@ export default function PerfilLayout() {
           fontFamily: theme.typography.fontSansBold,
         },
         animation: 'slide_from_right',
+        contentStyle: conteudoSemBarraLateral,
       }}
     >
       <Stack.Screen

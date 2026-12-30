@@ -17,6 +17,8 @@ interface FloatingActionButtonsProps {
   isLocating: boolean;
   proximaParadaPendente: Parada | undefined;
   onNavigate: () => void;
+  /** Mapa baixo (celular deitado): botões lado a lado. */
+  emLinha?: boolean;
 }
 
 /**
@@ -29,12 +31,13 @@ export function FloatingActionButtons({
   isLocating,
   proximaParadaPendente,
   onNavigate,
+  emLinha = false,
 }: FloatingActionButtonsProps) {
   const { theme } = useUnistyles();
 
   return (
     <View
-      style={styles.fabContainer}
+      style={[styles.fabContainer, emLinha && styles.fabContainerEmLinha]}
       accessibilityRole="toolbar"
       accessibilityLabel="Controles do mapa"
     >
